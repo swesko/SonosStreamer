@@ -229,6 +229,7 @@ public partial class MainWindow
         if (e.OriginalSource is not GridViewColumnHeader { Tag: string column } || _playlist.Count < 2) return;
         _sortDescending = _sortedBy == column && !_sortDescending;
         _sortedBy = column;
+        UpdateSortHeaders();
 
         IEnumerable<TrackItem> sorted = column switch
         {
@@ -242,6 +243,22 @@ public partial class MainWindow
         ReplacePlaylist(_sortDescending ? sorted.Reverse().ToList() : sorted.ToList());
         SetStatus($"Sorted by {column.ToLowerInvariant()}{(_sortDescending ? ", reversed" : "")}." +
                   (wasPlaying ? " The speaker keeps its current order until you start a track." : ""));
+    }
+
+    private void UpdateSortHeaders()
+    {
+        var headers = new (GridViewColumnHeader Header, string Label)[]
+        {
+            (TitleHeader, "Title"),
+            (ArtistHeader, "Artist"),
+            (AlbumHeader, "Album"),
+            (FormatHeader, "Format"),
+            (TimeHeader, "Time"),
+        };
+        foreach (var (header, label) in headers)
+        {
+            header.Content = _sortedBy == label ? $"{label} {(_sortDescending ? "▼" : "▲")}" : label;
+        }
     }
 
     // =====================================================================
@@ -295,7 +312,21 @@ public partial class MainWindow
 
     private void RowShow_Click(object sender, RoutedEventArgs e)
     {
-        if (PlaylistView.SelectedItem is TrackItem item) Process.Start("explorer.exe", $"/select,\"{item.Track.FilePath}\"");
+        if (PlaylistView.SelectedItem is not TrackItem item) return;
+        var path = item.Track.FilePath;
+        if (!File.Exists(path))
+        {
+            SetStatus($"File no longer exists on disk: {path}");
+            return;
+        }
+        try
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path.Replace("\"", "")}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            SetStatus("Couldn't open File Explorer: " + ex.Message);
+        }
     }
 
     // =====================================================================
@@ -304,9 +335,29 @@ public partial class MainWindow
 
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
     {
-        SearchHint.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        bool hasQuery = SearchBox.Text.Length > 0;
+        SearchHint.Visibility = hasQuery ? Visibility.Collapsed : Visibility.Visible;
+        ClearSearchButton.Visibility = hasQuery ? Visibility.Visible : Visibility.Collapsed;
         CollectionViewSource.GetDefaultView(_playlist).Refresh();
+        UpdateSearchCount();
         ShowEmptyHint();
+    }
+
+    private void ClearSearch_Click(object sender, RoutedEventArgs e)
+    {
+        SearchBox.Clear();
+        SearchBox.Focus();
+    }
+
+    private void UpdateSearchCount()
+    {
+        if (SearchBox.Text.Length == 0 || _playlist.Count == 0)
+        {
+            SearchCount.Visibility = Visibility.Collapsed;
+            return;
+        }
+        SearchCount.Text = $"{PlaylistView.Items.Count:N0} / {_playlist.Count:N0}";
+        SearchCount.Visibility = Visibility.Visible;
     }
 
     private void PlaylistChanged()
@@ -314,6 +365,7 @@ public partial class MainWindow
         PlaylistSummary.Text = _playlist.Count == 0 ? "" :
             $"{_playlist.Count:N0} {(_playlist.Count == 1 ? "track" : "tracks")}, {LibraryStats.FormatDuration(TimeSpan.FromSeconds(_playlist.Sum(p => p.Track.Duration.TotalSeconds)))}";
         _shownId = null; // look up the playing row again
+        UpdateSearchCount();
         ShowEmptyHint();
         if (StatsTab.IsChecked == true) UpdateStats();
     }
@@ -329,7 +381,7 @@ public partial class MainWindow
     private void PlaylistView_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         // Title, artist and album share whatever width the fixed columns leave over.
-        double free = Math.Max(300, PlaylistView.ActualWidth - 34 - 176 - 66 - 18);
+        double free = Math.Max(300, PlaylistView.ActualWidth - 34 - 196 - 66 - 18);
         TitleColumn.Width = free * 0.42;
         ArtistColumn.Width = free * 0.28;
         AlbumColumn.Width = free * 0.30;

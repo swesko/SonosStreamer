@@ -22,6 +22,9 @@
             <SolidColorBrush x:Key="OnAccent" Color="#0C1B16"/>
             <SolidColorBrush x:Key="Chart" Color="#00A888"/>
             <SolidColorBrush x:Key="Warn" Color="#F2A48B"/>
+            <SolidColorBrush x:Key="WarnDark" Color="#3B2420"/>
+            <SolidColorBrush x:Key="CardBorder" Color="#282D36"/>
+            <SolidColorBrush x:Key="PillNeutral" Color="#242932"/>
 
             <!-- Outline for people who use the keyboard; it does not appear on mouse clicks. -->
             <Style x:Key="FocusRing">
@@ -304,16 +307,24 @@
                 <Setter Property="Cursor" Value="Hand"/>
                 <Setter Property="Margin" Value="0,1"/>
                 <Setter Property="GroupName" Value="Pages"/>
-                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="RadioButton">
-                            <Border x:Name="b" Background="Transparent" CornerRadius="8" Padding="10,8"><ContentPresenter/></Border>
+                            <Border x:Name="b" Background="Transparent" CornerRadius="8" Padding="10,8">
+                                <Grid>
+                                    <Border x:Name="pill" Width="3" Height="16" CornerRadius="1.5" Background="{StaticResource Accent}"
+                                            HorizontalAlignment="Left" Margin="-6,0,0,0" Visibility="Collapsed"/>
+                                    <ContentPresenter Margin="2,0,0,0"/>
+                                </Grid>
+                            </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Raised}"/></Trigger>
                                 <Trigger Property="IsChecked" Value="True">
                                     <Setter TargetName="b" Property="Background" Value="{StaticResource Raised}"/>
+                                    <Setter TargetName="pill" Property="Visibility" Value="Visible"/>
                                     <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
@@ -332,7 +343,7 @@
                 <Setter Property="Foreground" Value="{StaticResource Text}"/>
                 <Setter Property="ToolTip" Value="{Binding ToolTip}"/>
                 <Setter Property="ToolTipService.InitialShowDelay" Value="900"/>
-                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="ListViewItem">

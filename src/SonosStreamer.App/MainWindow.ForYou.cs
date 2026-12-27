@@ -45,14 +45,20 @@ public partial class MainWindow
 
     private void Like_Click(object sender, RoutedEventArgs e)
     {
-        if (_server.Find(_shownId) is not { } t || _taste is null) return;
-        Learn(Listen.Of(t, _taste.IsLiked(t) ? ListenKind.Unliked : ListenKind.Liked, DateTimeOffset.UtcNow));
+        if (_server.Find(_shownId) is not { } t || _taste is not { } taste) return;
+        bool wasLiked;
+        lock (taste) wasLiked = taste.IsLiked(t);
+        Learn(Listen.Of(t, wasLiked ? ListenKind.Unliked : ListenKind.Liked, DateTimeOffset.UtcNow));
         ShowLike(t);
     }
 
     private void ShowLike(Track? t)
     {
-        bool liked = t is not null && _taste?.IsLiked(t) == true;
+        bool liked = false;
+        if (t is not null && _taste is { } taste)
+        {
+            lock (taste) liked = taste.IsLiked(t);
+        }
         LikeButton.Tag = liked ? "on" : null;
         LikeIcon.Filled = liked;
         LikeButton.ToolTip = liked ? "You like this. Click to undo." : "Like: recommend more of this";
@@ -266,7 +272,7 @@ public partial class MainWindow
     }
 
     /// <summary>When the last or last-but-one track starts, adds five that go well with it.</summary>
-    private void KeepGoing(Track current)
+    private async Task KeepGoingAsync(Track current)
     {
         if (!_settings.KeepGoing || _taste is not { } taste || _keptGoingAfter == current.Id || _libraryReady is not { IsCompleted: true }) return;
         if (!_queueMatchesPlaylist || _loadingQueue || _playMode.Shuffle || _playMode.Repeat != RepeatMode.Off || _playingRow is null) return;
@@ -274,10 +280,24 @@ public partial class MainWindow
         if (_playlist.Count(p => p.IsPlayable) - QueuePosition(_playingRow) > 1) return;
 
         var inPlaylist = _playlist.Select(p => p.Track.Id).ToHashSet();
+        var candidates = _library.Tracks;
+        int seed = ++_pickSeed;
+        int version = _queueVersion;
+
         List<Recommendation> found;
-        lock (taste) found = taste.Recommend(_library.Tracks, 5, DateTimeOffset.UtcNow, current, inPlaylist, ++_pickSeed);
-        if (found.Count == 0) return;
-        var added = found.Select(r => Register(new TrackItem(r.Track, r.Reason))).ToList();
+        try
+        {
+            found = await Task.Run(() =>
+            {
+                lock (taste) return taste.Recommend(candidates, 5, DateTimeOffset.UtcNow, current, inPlaylist, seed);
+            });
+        }
+        catch { return; }
+
+        if (found.Count == 0 || version != _queueVersion || !_settings.KeepGoing || !_queueMatchesPlaylist) return;
+        var existing = _playlist.Select(p => p.Track.Id).ToHashSet();
+        var added = found.Where(r => existing.Add(r.Track.Id)).Select(r => Register(new TrackItem(r.Track, r.Reason))).ToList();
+        if (added.Count == 0) return;
         _playlist.AddRange(added);
         QueueAdded(added);
         SetStatus($"Keeping the music going: added {added.Count} tracks like {current.DisplayTitle}.");

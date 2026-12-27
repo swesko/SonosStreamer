@@ -65,11 +65,27 @@ public partial class MainWindow : Window
 
     private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        _pollTimer.Stop();
+        _volumeTimer.Stop();
+        ForgetQueue();
+        _loadCts?.Dispose();
+        _scanCancel?.Cancel();
+        _scanCancel?.Dispose();
+
         Learn(_tracker.Finish(DateTimeOffset.UtcNow));
         _settings.Playlist = _playlist.Select(p => p.Track.FilePath).ToList();
         _settings.Maximized = WindowState == WindowState.Maximized;
-        _settings.WindowWidth = RestoreBounds.Width;
-        _settings.WindowHeight = RestoreBounds.Height;
+        var bounds = RestoreBounds;
+        if (!bounds.IsEmpty && double.IsFinite(bounds.Width) && double.IsFinite(bounds.Height) && bounds.Width > 0 && bounds.Height > 0)
+        {
+            _settings.WindowWidth = bounds.Width;
+            _settings.WindowHeight = bounds.Height;
+        }
+        else if (double.IsFinite(ActualWidth) && double.IsFinite(ActualHeight) && ActualWidth > 0 && ActualHeight > 0)
+        {
+            _settings.WindowWidth = ActualWidth;
+            _settings.WindowHeight = ActualHeight;
+        }
         _settings.Save();
         WindowsFeatures.KeepAwake(false);
         _server.Dispose();

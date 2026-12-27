@@ -106,11 +106,18 @@
                     <local:Icon Data="{StaticResource IcoMore}" Width="20" Height="20"/>
                 </Button>
 
-                <Grid DockPanel.Dock="Right" Width="230">
-                    <TextBox x:Name="SearchBox" Padding="30,0,8,0" TextChanged="SearchBox_TextChanged" AutomationProperties.Name="Search the playlist" ToolTip="Search the playlist (Ctrl+F)"/>
-                    <local:Icon Data="{StaticResource IcoSearch}" Width="15" Height="15" HorizontalAlignment="Left" Margin="10,0,0,0" Foreground="{StaticResource SubText}"/>
-                    <TextBlock x:Name="SearchHint" Text="Search" Foreground="{StaticResource SubText}" VerticalAlignment="Center" Margin="33,0,0,0" IsHitTestVisible="False"/>
-                </Grid>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="SearchCount" Foreground="{StaticResource SubText}" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0" Visibility="Collapsed"/>
+                    <Grid Width="240">
+                        <TextBox x:Name="SearchBox" Padding="30,0,28,0" TextChanged="SearchBox_TextChanged" AutomationProperties.Name="Search the playlist" ToolTip="Search the playlist (Ctrl+F)"/>
+                        <local:Icon Data="{StaticResource IcoSearch}" Width="15" Height="15" HorizontalAlignment="Left" Margin="10,0,0,0" Foreground="{StaticResource SubText}"/>
+                        <TextBlock x:Name="SearchHint" Text="Search" Foreground="{StaticResource SubText}" VerticalAlignment="Center" Margin="33,0,0,0" IsHitTestVisible="False"/>
+                        <Button x:Name="ClearSearchButton" Style="{StaticResource IconButton}" Width="26" Height="26" HorizontalAlignment="Right" Margin="0,0,4,0"
+                                Click="ClearSearch_Click" Visibility="Collapsed" ToolTip="Clear search (Esc)" AutomationProperties.Name="Clear search">
+                            <local:Icon Data="{StaticResource IcoClose}" Width="13" Height="13"/>
+                        </Button>
+                    </Grid>
+                </StackPanel>
             </DockPanel>
 
             <Grid>
@@ -136,33 +143,45 @@
                         <GridView AllowsColumnReorder="False">
                             <GridViewColumn Width="34" CellTemplate="{StaticResource PlayingMark}"/>
                             <GridViewColumn x:Name="TitleColumn">
-                                <GridViewColumnHeader Tag="Title" Content="Title"/>
+                                <GridViewColumnHeader x:Name="TitleHeader" Tag="Title" Content="Title"/>
                                 <GridViewColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/></DataTemplate></GridViewColumn.CellTemplate>
                             </GridViewColumn>
                             <GridViewColumn x:Name="ArtistColumn">
-                                <GridViewColumnHeader Tag="Artist" Content="Artist"/>
+                                <GridViewColumnHeader x:Name="ArtistHeader" Tag="Artist" Content="Artist"/>
                                 <GridViewColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Artist}" TextTrimming="CharacterEllipsis"/></DataTemplate></GridViewColumn.CellTemplate>
                             </GridViewColumn>
                             <GridViewColumn x:Name="AlbumColumn">
-                                <GridViewColumnHeader Tag="Album" Content="Album"/>
+                                <GridViewColumnHeader x:Name="AlbumHeader" Tag="Album" Content="Album"/>
                                 <GridViewColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Album}" TextTrimming="CharacterEllipsis"/></DataTemplate></GridViewColumn.CellTemplate>
                             </GridViewColumn>
-                            <GridViewColumn Width="176">
-                                <GridViewColumnHeader Tag="Format" Content="Format"/>
+                            <GridViewColumn Width="196">
+                                <GridViewColumnHeader x:Name="FormatHeader" Tag="Format" Content="Format"/>
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock x:Name="format" Text="{Binding Format}" Foreground="{StaticResource SubText}" FontWeight="Normal"/>
-                                            <TextBlock x:Name="skip" Text="  skipped" Foreground="{StaticResource Warn}" FontWeight="Normal" Visibility="Collapsed"/>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border x:Name="pill" Background="{StaticResource PillNeutral}" CornerRadius="4" Padding="6,2">
+                                                <TextBlock x:Name="format" Text="{Binding Format}" Foreground="{StaticResource SubText}" FontSize="11.5" FontWeight="Normal"/>
+                                            </Border>
+                                            <Border x:Name="skip" Background="{StaticResource WarnDark}" CornerRadius="4" Padding="6,2" Margin="6,0,0,0" Visibility="Collapsed">
+                                                <TextBlock Text="Skipped" Foreground="{StaticResource Warn}" FontSize="11" FontWeight="SemiBold"/>
+                                            </Border>
                                         </StackPanel>
                                         <DataTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding IsPlayable}" Value="False"><Setter TargetName="skip" Property="Visibility" Value="Visible"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding IsLossless}" Value="True">
+                                                <Setter TargetName="pill" Property="Background" Value="{StaticResource AccentDark}"/>
+                                                <Setter TargetName="format" Property="Foreground" Value="{StaticResource Accent}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsPlayable}" Value="False">
+                                                <Setter TargetName="pill" Property="Background" Value="{StaticResource PillNeutral}"/>
+                                                <Setter TargetName="format" Property="Foreground" Value="{StaticResource SubText}"/>
+                                                <Setter TargetName="skip" Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
                                         </DataTemplate.Triggers>
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
                             <GridViewColumn Width="66">
-                                <GridViewColumnHeader Tag="Time" Content="Time"/>
+                                <GridViewColumnHeader x:Name="TimeHeader" Tag="Time" Content="Time"/>
                                 <GridViewColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Length}" Foreground="{StaticResource SubText}" FontWeight="Normal"/></DataTemplate></GridViewColumn.CellTemplate>
                             </GridViewColumn>
                         </GridView>
@@ -177,25 +196,27 @@
 
                 <!-- For you page -->
                 <DockPanel x:Name="ForYouPage" Visibility="Collapsed">
-                    <StackPanel DockPanel.Dock="Top" Margin="6,4,6,12">
-                        <TextBlock x:Name="ForYouTitle" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock x:Name="ForYouText" Foreground="{StaticResource SubText}" TextWrapping="Wrap" Margin="0,4,0,14"/>
-                        <DockPanel LastChildFill="False">
-                            <Button x:Name="PlayPicksButton" Style="{StaticResource FlatButton}" Background="{StaticResource AccentDark}" Click="PlayPicks_Click" ToolTip="Adds these to your playlist and starts them">
-                                <StackPanel Orientation="Horizontal"><local:Icon Data="{StaticResource IcoPlay}" Filled="True" Width="13" Height="13" Margin="0,0,8,0"/><TextBlock Text="Play all"/></StackPanel>
-                            </Button>
-                            <Button x:Name="MorePicksButton" Style="{StaticResource FlatButton}" Click="MorePicks_Click" Margin="8,0,0,0">
-                                <StackPanel Orientation="Horizontal"><local:Icon Data="{StaticResource IcoRefresh}" Margin="0,0,7,0"/><TextBlock Text="Different picks"/></StackPanel>
-                            </Button>
-                            <Button x:Name="BackToForYou" Style="{StaticResource FlatButton}" Click="BackToForYou_Click" Margin="8,0,0,0" Content="Back to For you" Visibility="Collapsed"/>
-                            <Button x:Name="FoldersButton" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Click="Folders_Click" ToolTip="Which music to choose from">
-                                <Button.ContextMenu><ContextMenu x:Name="FoldersMenu"/></Button.ContextMenu>
-                                <StackPanel Orientation="Horizontal"><local:Icon Data="{StaticResource IcoFolder}" Margin="0,0,7,0"/><TextBlock Text="Music folders"/></StackPanel>
-                            </Button>
-                            <CheckBox x:Name="KeepGoingBox" DockPanel.Dock="Right" Content="Keep the music going" Margin="0,0,8,0" Click="KeepGoing_Click"
-                                      ToolTip="When the playlist is nearly finished, adds similar tracks from your music folders"/>
-                        </DockPanel>
-                    </StackPanel>
+                    <Border DockPanel.Dock="Top" Background="{StaticResource Panel}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,6,12">
+                        <StackPanel>
+                            <TextBlock x:Name="ForYouTitle" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="ForYouText" Foreground="{StaticResource SubText}" TextWrapping="Wrap" Margin="0,4,0,14"/>
+                            <DockPanel LastChildFill="False">
+                                <Button x:Name="PlayPicksButton" Style="{StaticResource FlatButton}" Background="{StaticResource AccentDark}" Click="PlayPicks_Click" ToolTip="Adds these to your playlist and starts them">
+                                    <StackPanel Orientation="Horizontal"><local:Icon Data="{StaticResource IcoPlay}" Filled="True" Width="13" Height="13" Margin="0,0,8,0" Foreground="{StaticResource Accent}"/><TextBlock Text="Play all" Foreground="{StaticResource Accent}" FontWeight="SemiBold"/></StackPanel>
+                                </Button>
+                                <Button x:Name="MorePicksButton" Style="{StaticResource FlatButton}" Click="MorePicks_Click" Margin="8,0,0,0">
+                                    <StackPanel Orientation="Horizontal"><local:Icon Data="{StaticResource IcoRefresh}" Margin="0,0,7,0"/><TextBlock Text="Different picks"/></StackPanel>
+                                </Button>
+                                <Button x:Name="BackToForYou" Style="{StaticResource FlatButton}" Click="BackToForYou_Click" Margin="8,0,0,0" Content="Back to For you" Visibility="Collapsed"/>
+                                <Button x:Name="FoldersButton" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Click="Folders_Click" ToolTip="Which music to choose from">
+                                    <Button.ContextMenu><ContextMenu x:Name="FoldersMenu"/></Button.ContextMenu>
+                                    <StackPanel Orientation="Horizontal"><local:Icon Data="{StaticResource IcoFolder}" Margin="0,0,7,0"/><TextBlock Text="Music folders"/></StackPanel>
+                                </Button>
+                                <CheckBox x:Name="KeepGoingBox" DockPanel.Dock="Right" Content="Keep the music going" Margin="0,0,8,0" Click="KeepGoing_Click"
+                                          ToolTip="When the playlist is nearly finished, adds similar tracks from your music folders"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
                     <ListView x:Name="PicksView" ItemContainerStyle="{StaticResource TrackRow}" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Text}" Padding="0"
                               SelectionMode="Single" SizeChanged="PicksView_SizeChanged" MouseDoubleClick="PicksView_MouseDoubleClick" KeyDown="PicksView_KeyDown"
                               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
@@ -245,24 +266,57 @@
                             </Grid>
                         </DataTemplate>
                     </ScrollViewer.Resources>
-                    <StackPanel Margin="0,6,12,20" MaxWidth="900" HorizontalAlignment="Stretch">
-                        <UniformGrid Rows="1" Margin="0,0,0,22">
-                            <StackPanel><TextBlock x:Name="StatTracks" FontSize="26" FontWeight="SemiBold"/><TextBlock Text="Tracks" Foreground="{StaticResource SubText}"/></StackPanel>
-                            <StackPanel><TextBlock x:Name="StatTime" FontSize="26" FontWeight="SemiBold"/><TextBlock Text="Playing time" Foreground="{StaticResource SubText}"/></StackPanel>
-                            <StackPanel><TextBlock x:Name="StatSize" FontSize="26" FontWeight="SemiBold"/><TextBlock Text="On disk" Foreground="{StaticResource SubText}"/></StackPanel>
-                            <StackPanel><TextBlock x:Name="StatLossless" FontSize="26" FontWeight="SemiBold"/><TextBlock Text="Lossless" Foreground="{StaticResource SubText}"/></StackPanel>
+                    <StackPanel Margin="0,4,12,20" MaxWidth="920" HorizontalAlignment="Stretch">
+                        <UniformGrid Rows="1" Margin="0,0,0,18">
+                            <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,10,0">
+                                <StackPanel><TextBlock Text="TRACKS" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource SubText}"/><TextBlock x:Name="StatTracks" FontSize="26" FontWeight="SemiBold" Margin="0,4,0,0"/></StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,10,0">
+                                <StackPanel><TextBlock Text="PLAYING TIME" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource SubText}"/><TextBlock x:Name="StatTime" FontSize="26" FontWeight="SemiBold" Margin="0,4,0,0"/></StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,10,0">
+                                <StackPanel><TextBlock Text="ON DISK" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource SubText}"/><TextBlock x:Name="StatSize" FontSize="26" FontWeight="SemiBold" Margin="0,4,0,0"/></StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="10" Padding="16,14">
+                                <StackPanel>
+                                    <TextBlock Text="LOSSLESS" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource SubText}"/>
+                                    <TextBlock x:Name="StatLossless" FontSize="26" FontWeight="SemiBold" Foreground="{StaticResource Accent}" Margin="0,4,0,8"/>
+                                    <Grid Height="5" ClipToBounds="True">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition x:Name="LosslessRatioFilled" Width="0*"/>
+                                            <ColumnDefinition x:Name="LosslessRatioEmpty" Width="1*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0" Background="{StaticResource Accent}" CornerRadius="2.5"/>
+                                        <Border Grid.Column="1" Background="{StaticResource Hover}" CornerRadius="2.5" Margin="2,0,0,0"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
                         </UniformGrid>
-                        <TextBlock x:Name="StatSkipped" Foreground="{StaticResource Warn}" TextWrapping="Wrap" Margin="0,-8,0,20" Visibility="Collapsed"/>
-                        <StackPanel x:Name="HeardSection" Margin="0,0,0,24">
-                            <TextBlock Text="Artists you play to the end most" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                            <ItemsControl x:Name="HeardBars" ItemTemplate="{StaticResource BarRow}" Focusable="False"/>
-                        </StackPanel>
-                        <TextBlock Text="Tracks by format" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                        <ItemsControl x:Name="FormatBars" ItemTemplate="{StaticResource BarRow}" Focusable="False"/>
-                        <TextBlock Text="Tracks by sound quality" FontSize="15" FontWeight="SemiBold" Margin="0,24,0,6"/>
-                        <ItemsControl x:Name="QualityBars" ItemTemplate="{StaticResource BarRow}" Focusable="False"/>
-                        <TextBlock Text="Top artists by playing time" FontSize="15" FontWeight="SemiBold" Margin="0,24,0,6"/>
-                        <ItemsControl x:Name="ArtistBars" ItemTemplate="{StaticResource BarRow}" Focusable="False"/>
+                        <TextBlock x:Name="StatSkipped" Foreground="{StaticResource Warn}" TextWrapping="Wrap" Margin="0,0,0,16" Visibility="Collapsed"/>
+                        <Border x:Name="HeardSection" Background="{StaticResource Panel}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Artists you play to the end most" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                <ItemsControl x:Name="HeardBars" ItemTemplate="{StaticResource BarRow}" Focusable="False"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Tracks by format" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                <ItemsControl x:Name="FormatBars" ItemTemplate="{StaticResource BarRow}" Focusable="False"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Tracks by sound quality" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                <ItemsControl x:Name="QualityBars" ItemTemplate="{StaticResource BarRow}" Focusable="False"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="10" Padding="16,14">
+                            <StackPanel>
+                                <TextBlock Text="Top artists by playing time" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                <ItemsControl x:Name="ArtistBars" ItemTemplate="{StaticResource BarRow}" Focusable="False"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </Grid>
