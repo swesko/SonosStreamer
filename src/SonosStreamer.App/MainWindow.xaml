@@ -154,7 +154,7 @@
                                 <GridViewColumnHeader x:Name="AlbumHeader" Tag="Album" Content="Album"/>
                                 <GridViewColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Album}" TextTrimming="CharacterEllipsis"/></DataTemplate></GridViewColumn.CellTemplate>
                             </GridViewColumn>
-                            <GridViewColumn Width="196">
+                            <GridViewColumn Width="224">
                                 <GridViewColumnHeader x:Name="FormatHeader" Tag="Format" Content="Format"/>
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>

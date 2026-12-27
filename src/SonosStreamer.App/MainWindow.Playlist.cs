@@ -227,9 +227,7 @@ public partial class MainWindow
     private void Header_Click(object sender, RoutedEventArgs e)
     {
         if (e.OriginalSource is not GridViewColumnHeader { Tag: string column } || _playlist.Count < 2) return;
-        _sortDescending = _sortedBy == column && !_sortDescending;
-        _sortedBy = column;
-        UpdateSortHeaders();
+        bool descending = _sortedBy == column && !_sortDescending;
 
         IEnumerable<TrackItem> sorted = column switch
         {
@@ -240,13 +238,17 @@ public partial class MainWindow
             _ => _playlist.OrderBy(p => p.Title, StringComparer.CurrentCultureIgnoreCase),
         };
         bool wasPlaying = _queueMatchesPlaylist;
-        ReplacePlaylist(_sortDescending ? sorted.Reverse().ToList() : sorted.ToList());
-        SetStatus($"Sorted by {column.ToLowerInvariant()}{(_sortDescending ? ", reversed" : "")}." +
+        ReplacePlaylist(descending ? sorted.Reverse().ToList() : sorted.ToList());
+        ShowSorted(column, descending);
+        SetStatus($"Sorted by {column.ToLowerInvariant()}{(descending ? ", reversed" : "")}." +
                   (wasPlaying ? " The speaker keeps its current order until you start a track." : ""));
     }
 
-    private void UpdateSortHeaders()
+    /// <summary>Puts the arrow on the sorted column. Null: the playlist is no longer sorted.</summary>
+    private void ShowSorted(string? column, bool descending = false)
     {
+        if (column is null && _sortedBy is null) return;
+        (_sortedBy, _sortDescending) = (column, descending);
         var headers = new (GridViewColumnHeader Header, string Label)[]
         {
             (TitleHeader, "Title"),
@@ -381,7 +383,7 @@ public partial class MainWindow
     private void PlaylistView_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         // Title, artist and album share whatever width the fixed columns leave over.
-        double free = Math.Max(300, PlaylistView.ActualWidth - 34 - 196 - 66 - 18);
+        double free = Math.Max(300, PlaylistView.ActualWidth - 34 - 224 - 66 - 18);
         TitleColumn.Width = free * 0.42;
         ArtistColumn.Width = free * 0.28;
         AlbumColumn.Width = free * 0.30;

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -38,7 +39,11 @@ public partial class MainWindow : Window
         PlaylistView.ItemsSource = _playlist;
         CollectionViewSource.GetDefaultView(_playlist).Filter = o => SearchBox.Text.Length == 0 || ((TrackItem)o).Matches(SearchBox.Text);
         LogList.ItemsSource = _log;
-        _playlist.CollectionChanged += (_, _) => PlaylistChanged();
+        _playlist.CollectionChanged += (_, e) =>
+        {
+            if (e.Action != NotifyCollectionChangedAction.Remove) ShowSorted(null); // the order may have changed
+            PlaylistChanged();
+        };
         _pollTimer.Tick += async (_, _) => await PollAsync();
         _volumeTimer.Tick += async (_, _) => await SendVolumeAsync();
         PreviewKeyDown += Window_PreviewKeyDown;
