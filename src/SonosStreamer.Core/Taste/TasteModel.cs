@@ -17,10 +17,13 @@ public sealed record Recommendation(Track Track, double Score, string Reason);
 public sealed class TasteModel
 {
     private const double HalfLifeDays = 90;
+    private const double LikeWeight = 3; // a like counts for three plays
+    private const double HideWeight = 1;
 
     private readonly record struct Votes(double Sum, double Weight)
     {
         public Votes Add(double vote, double weight) => new(Sum + vote * weight, Weight + weight);
+        public Votes Remove(double vote, double weight) => new(Sum - vote * weight, Math.Max(0, Weight - weight));
 
         /// <summary>Average vote, from -1 to 1. The extra weight pulls it to 0 while there is little evidence.</summary>
         public double Average(double doubt = 3) => Sum / (Weight + doubt);
@@ -55,14 +58,25 @@ public sealed class TasteModel
     public void Learn(Listen e)
     {
         var key = Listen.KeyOf(e.Artist, e.Title);
-        double age = Math.Max(0, (_start.ToUnixTimeSeconds() - e.Time) / 86400.0);
-        double weight = Math.Pow(0.5, age / HalfLifeDays);
+        // Older plays weigh less. Plays from after the app was opened weigh more, so that it also
+        // follows your taste when it stays open for weeks.
+        double days = Math.Clamp((e.Time - _start.ToUnixTimeSeconds()) / 86400.0, -3650, 365);
+        double weight = Math.Pow(2, days / HalfLifeDays);
 
         switch (e.Kind)
         {
-            case ListenKind.Hidden: _hidden.Add(key); Vote(-1, 1); return;
-            case ListenKind.Unliked: _liked.Remove(key); return;
-            case ListenKind.Liked: _liked.Add(key); _hidden.Remove(key); Vote(1, 3); return; // a like counts for three plays
+            // Each counts once, however often you click, and undoing it takes its votes back.
+            case ListenKind.Hidden:
+                if (_liked.Remove(key)) Unvote(1, LikeWeight);
+                if (_hidden.Add(key)) Vote(-1, HideWeight);
+                return;
+            case ListenKind.Unliked:
+                if (_liked.Remove(key)) Unvote(1, LikeWeight);
+                return;
+            case ListenKind.Liked:
+                if (_hidden.Remove(key)) Unvote(-1, HideWeight);
+                if (_liked.Add(key)) Vote(1, LikeWeight);
+                return;
         }
 
         Plays++;
@@ -82,12 +96,15 @@ public sealed class TasteModel
             _previous = (key, e.Time);
         }
 
-        void Vote(double value, double w)
+        void Vote(double value, double w) => Change(v => v.Add(value, w));
+        void Unvote(double value, double w) => Change(v => v.Remove(value, w));
+
+        void Change(Func<Votes, Votes> change)
         {
-            _tracks[key] = _tracks.GetValueOrDefault(key).Add(value, w);
-            if (e.Artist.Length > 0) _artists[e.Artist] = _artists.GetValueOrDefault(e.Artist).Add(value, w);
-            foreach (var g in Genres(e.Genre)) _genres[g] = _genres.GetValueOrDefault(g).Add(value, w);
-            if (e.Year > 0) _decades[e.Year / 10] = _decades.GetValueOrDefault(e.Year / 10).Add(value, w);
+            _tracks[key] = change(_tracks.GetValueOrDefault(key));
+            if (e.Artist.Length > 0) _artists[e.Artist] = change(_artists.GetValueOrDefault(e.Artist));
+            foreach (var g in Genres(e.Genre)) _genres[g] = change(_genres.GetValueOrDefault(g));
+            if (e.Year > 0) _decades[e.Year / 10] = change(_decades.GetValueOrDefault(e.Year / 10));
         }
 
         void Link(string from, string to, double w)
@@ -156,6 +173,7 @@ public sealed class TasteModel
         }
 
         // Best first, but never one song twice and not too much from one artist, unless there is nothing else.
+        // Tracks without an artist tag aren't one artist, so that limit doesn't apply to them.
         ranked.Sort((a, b) => b.Score.CompareTo(a.Score));
         int perArtist = Math.Max(2, count / 6);
         var used = new HashSet<string>();
@@ -167,7 +185,7 @@ public sealed class TasteModel
             {
                 if (picks.Count >= count) return picks;
                 int already = artists.GetValueOrDefault(r.Track.Artist);
-                if ((strict && already >= perArtist) || !used.Add(r.Key)) continue;
+                if ((strict && already >= perArtist && r.Track.Artist.Length > 0) || !used.Add(r.Key)) continue;
                 artists[r.Track.Artist] = already + 1;
                 picks.Add(new Recommendation(r.Track, r.Score, r.Reason));
             }
