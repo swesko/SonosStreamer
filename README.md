@@ -140,4 +140,6 @@ dotnet publish src/SonosStreamer.App -c Release -r win-x64 --self-contained true
 
 GitHub runs the tests and builds the app on every push. Pushing a tag such as `v1.2.0` also publishes a release.
 
-Tags are read with [TagLibSharp](https://github.com/mono/taglib-sharp) (LGPL-2.1).
+## Licence
+
+[MIT](LICENSE). Tags are read with [TagLibSharp](https://github.com/mono/taglib-sharp), which has its own licence (LGPL-2.1).
