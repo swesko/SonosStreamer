@@ -23,17 +23,32 @@ public static class M3uPlaylist
             bool inside = !Path.IsPathRooted(relative) && relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar);
             sb.Append(inside ? relative : t.FilePath).Append('\n');
         }
-        File.WriteAllText(playlistPath, sb.ToString(), new UTF8Encoding(false));
+        var tmp = playlistPath + ".new";
+        File.WriteAllText(tmp, sb.ToString(), new UTF8Encoding(false));
+        File.Move(tmp, playlistPath, overwrite: true);
     }
 
     /// <summary>The full path of each entry. Web addresses are left out; files may no longer exist.</summary>
     public static List<string> Load(string playlistPath)
     {
         var folder = Path.GetDirectoryName(Path.GetFullPath(playlistPath))!;
-        return File.ReadAllLines(playlistPath)
-            .Select(line => line.Trim())
-            .Where(line => line.Length > 0 && !line.StartsWith('#') && !line.Contains("://"))
-            .Select(line => Path.GetFullPath(Path.Combine(folder, line)))
-            .ToList();
+        var result = new List<string>();
+        foreach (var raw in File.ReadAllLines(playlistPath))
+        {
+            var line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith('#')) continue;
+            if (line.Contains("://", StringComparison.Ordinal))
+            {
+                if (Uri.TryCreate(line, UriKind.Absolute, out var uri) && uri.IsFile)
+                {
+                    try { result.Add(Path.GetFullPath(uri.LocalPath)); }
+                    catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { }
+                }
+                continue;
+            }
+            try { result.Add(Path.GetFullPath(Path.Combine(folder, line))); }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { }
+        }
+        return result;
     }
 }

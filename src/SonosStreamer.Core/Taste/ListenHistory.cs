@@ -23,7 +23,9 @@ public sealed class ListenHistory(string filePath)
             if (tooMany > MaxPlays / 10)
             {
                 events.RemoveAll(e => e.Kind == ListenKind.Played && tooMany-- > 0); // the oldest plays; likes stay
-                File.WriteAllLines(filePath, events.Select(e => JsonSerializer.Serialize(e)));
+                var tmp = filePath + ".new";
+                File.WriteAllLines(tmp, events.Select(e => JsonSerializer.Serialize(e)));
+                File.Move(tmp, filePath, overwrite: true); // never leaves a half-written file
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
@@ -32,9 +34,13 @@ public sealed class ListenHistory(string filePath)
 
     public void Add(Listen e)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+        var dir = Path.GetDirectoryName(filePath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         File.AppendAllText(filePath, JsonSerializer.Serialize(e) + "\n");
     }
 
-    public void Clear() => File.Delete(filePath);
+    public void Clear()
+    {
+        if (File.Exists(filePath)) File.Delete(filePath);
+    }
 }

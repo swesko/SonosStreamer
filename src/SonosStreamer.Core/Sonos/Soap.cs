@@ -28,7 +28,7 @@ internal static class Soap
             new XElement(Env + "Body",
                 new XElement(u + action,
                     new XAttribute(XNamespace.Xmlns + "u", serviceType),
-                    args.Select(a => new XElement(a.Name, a.Value)))));  // values are XML-escaped here
+                    args.Select(a => new XElement(a.Name, Didl.SanitizeXml(a.Value))))));  // values are XML-escaped here
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>" + doc.ToString(SaveOptions.DisableFormatting);
     }
 

@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text;
+using System.Xml;
 using System.Xml.Linq;
 using SonosStreamer.Core.Library;
 
@@ -14,21 +17,51 @@ public static class Didl
     private static readonly XNamespace Upnp = "urn:schemas-upnp-org:metadata-1-0/upnp/";
     private static readonly XNamespace R = "urn:schemas-rinconnetworks-com:metadata-1-0/";
 
+    /// <summary>Strips characters illegal in XML 1.0 (such as NUL or stray control bytes in audio tags).</summary>
+    internal static string SanitizeXml(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return "";
+        StringBuilder? sb = null;
+        for (int i = 0; i < value.Length; i++)
+        {
+            char c = value[i];
+            if (char.IsHighSurrogate(c) && i + 1 < value.Length && char.IsLowSurrogate(value[i + 1]))
+            {
+                sb?.Append(c).Append(value[i + 1]);
+                i++;
+                continue;
+            }
+            if (XmlConvert.IsXmlChar(c))
+            {
+                sb?.Append(c);
+            }
+            else
+            {
+                sb ??= new StringBuilder(value, 0, i, value.Length);
+            }
+        }
+        return sb?.ToString() ?? value;
+    }
+
     public static string ForTrack(Track t, Uri trackUri, Uri? artUri)
     {
+        var title = SanitizeXml(t.DisplayTitle);
+        var artist = SanitizeXml(t.Artist);
+        var album = SanitizeXml(t.Album);
+
         var item = new XElement(Ns + "item",
-            new XAttribute("id", "ss-" + t.Id),
+            new XAttribute("id", "ss-" + SanitizeXml(t.Id)),
             new XAttribute("parentID", "ss"),
             new XAttribute("restricted", "true"),
-            new XElement(Dc + "title", t.DisplayTitle),
+            new XElement(Dc + "title", title),
             new XElement(Upnp + "class", "object.item.audioItem.musicTrack"));
 
-        if (t.Artist.Length > 0)
+        if (artist.Length > 0)
         {
-            item.Add(new XElement(Dc + "creator", t.Artist));
-            item.Add(new XElement(Upnp + "artist", t.Artist));
+            item.Add(new XElement(Dc + "creator", artist));
+            item.Add(new XElement(Upnp + "artist", artist));
         }
-        if (t.Album.Length > 0) item.Add(new XElement(Upnp + "album", t.Album));
+        if (album.Length > 0) item.Add(new XElement(Upnp + "album", album));
         if (t.TrackNumber > 0) item.Add(new XElement(Upnp + "originalTrackNumber", t.TrackNumber));
         if (artUri != null) item.Add(new XElement(Upnp + "albumArtURI", artUri.ToString()));
 
@@ -49,15 +82,23 @@ public static class Didl
         return root.ToString(SaveOptions.DisableFormatting);
     }
 
-    public static string FormatTime(TimeSpan t) => $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}";
+    public static string FormatTime(TimeSpan t)
+    {
+        if (t < TimeSpan.Zero) t = TimeSpan.Zero;
+        return string.Create(CultureInfo.InvariantCulture, $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}");
+    }
 
     public static TimeSpan ParseTime(string? s)
     {
         if (string.IsNullOrWhiteSpace(s) || s == "NOT_IMPLEMENTED") return TimeSpan.Zero;
         var parts = s.Split(':');
         if (parts.Length != 3) return TimeSpan.Zero;
-        if (!int.TryParse(parts[0], out var h) || !int.TryParse(parts[1], out var m)) return TimeSpan.Zero;
-        double.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var sec);
+        if (!int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var h) ||
+            !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var m) ||
+            h < 0 || m < 0)
+            return TimeSpan.Zero;
+        if (!double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var sec) || sec < 0)
+            return TimeSpan.Zero;
         return new TimeSpan(h, m, 0) + TimeSpan.FromSeconds(Math.Floor(sec));
     }
 
