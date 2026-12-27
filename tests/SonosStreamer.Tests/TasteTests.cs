@@ -179,4 +179,104 @@ public class TasteTests(ITestOutputHelper output)
         again.Scan([]);
         Assert.Empty(again.Tracks);
     }
+
+    [Fact]
+    public void Repeated_like_and_unlike_does_not_inflate_scores()
+    {
+        var a = Song("BandA", "A1", "Jazz");
+        var b = Song("BandB", "B1", "Rock");
+        var model = new TasteModel([], Now);
+
+        // Toggle Like/Unlike on BandA 10 times; final state is Unliked.
+        for (int i = 0; i < 10; i++)
+        {
+            model.Learn(Listen.Of(a, ListenKind.Liked, Now.AddMinutes(i * 2)));
+            model.Learn(Listen.Of(a, ListenKind.Unliked, Now.AddMinutes(i * 2 + 1)));
+        }
+        // Give BandB a single honest play.
+        model.Learn(Play(b, 20));
+
+        Assert.False(model.IsLiked(a));
+        var picks = model.Recommend([a, b], 2, Now);
+        Assert.Equal("BandB", picks[0].Track.Artist);
+    }
+
+    [Fact]
+    public void Time_decay_continues_for_plays_recorded_after_model_startup()
+    {
+        var oldFav = Song("OldArtist", "Old", "Pop");
+        var newFav = Song("NewArtist", "New", "Folk");
+        var model = new TasteModel([Play(oldFav, 10)], Now);
+
+        // App stays running for 180 days without restart; user switches taste.
+        var future = Now.AddDays(180);
+        model.Learn(Listen.Of(newFav, ListenKind.Played, future.AddDays(-10), 1.0));
+        model.Learn(Listen.Of(oldFav, ListenKind.Played, future.AddDays(-10), 0.05));
+
+        var picks = model.Recommend([oldFav, newFav], 2, future);
+        Assert.Equal("NewArtist", picks[0].Track.Artist);
+    }
+
+    [Fact]
+    public void Untagged_tracks_are_not_throttled_together_as_one_artist()
+    {
+        var untagged = Enumerable.Range(0, 6).Select(i => Song("", $"Track {i}", "Ambient")).ToList();
+        var tagged = Enumerable.Range(0, 4).Select(i => Song($"Other{i}", $"Other {i}", "Metal")).ToList();
+        var model = new TasteModel(untagged.Take(2).Select(t => Play(t, 30)), Now);
+
+        var picks = model.Recommend(untagged.Concat(tagged), 6, Now);
+        Assert.True(picks.Take(4).All(p => p.Track.Genre == "Ambient"));
+    }
+
+    [Fact]
+    public void Contextual_daypart_adapts_recommendations_between_morning_and_late_night()
+    {
+        var morningSongs = Enumerable.Range(0, 6).Select(i => Song($"Morning{i}", $"M{i}", "Classical")).ToList();
+        var nightSongs = Enumerable.Range(0, 6).Select(i => Song($"Night{i}", $"N{i}", "Ambient")).ToList();
+        var history = new List<Listen>();
+        for (int d = 30; d > 15; d--)
+        {
+            var morning = new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero).AddDays(-d);
+            var night = new DateTimeOffset(2026, 1, 1, 23, 30, 0, TimeSpan.Zero).AddDays(-d);
+            history.Add(Listen.Of(morningSongs[d % 3], ListenKind.Played, morning, 1.0));
+            history.Add(Listen.Of(nightSongs[d % 3], ListenKind.Played, morning.AddMinutes(5), 0.05)); // skipped in morning
+            history.Add(Listen.Of(nightSongs[d % 3], ListenKind.Played, night, 1.0));
+            history.Add(Listen.Of(morningSongs[d % 3], ListenKind.Played, night.AddMinutes(5), 0.05)); // skipped at night
+        }
+
+        var model = new TasteModel(history, Now);
+        var fresh = morningSongs.Skip(3).Concat(nightSongs.Skip(3)).ToList();
+
+        var morningPick = model.Recommend(fresh, 3, new DateTimeOffset(2026, 1, 1, 8, 30, 0, TimeSpan.Zero))[0];
+        var nightPick = model.Recommend(fresh, 3, new DateTimeOffset(2026, 1, 1, 23, 30, 0, TimeSpan.Zero))[0];
+        Assert.Equal("Classical", morningPick.Track.Genre);
+        Assert.Equal("Ambient", nightPick.Track.Genre);
+    }
+
+    [Fact]
+    public void Similar_tracks_discovers_two_hop_session_and_artist_cooccurrence_links()
+    {
+        var seed = Song("ArtistA", "Seed", "Jazz");
+        var bridge = Song("ArtistB", "Bridge", "Electronic");
+        var hop2 = Song("ArtistC", "TwoHop", "Funk");
+        var artistPeer = Song("ArtistB", "PeerTrack", "Soul");
+        var unrelated = Song("ArtistZ", "Unrelated", "Metal");
+
+        var history = new List<Listen>();
+        for (int d = 40; d > 30; d--)
+        {
+            // Session 1: Seed -> Bridge (creates 1-hop Seed->Bridge and artist link ArtistA->ArtistB)
+            history.Add(Play(seed, d));
+            history.Add(Play(bridge, d - 0.002));
+            // Session 2 (hours later): Bridge -> TwoHop (creates 2-hop Seed -> Bridge -> TwoHop)
+            history.Add(Play(bridge, d - 0.2));
+            history.Add(Play(hop2, d - 0.202));
+        }
+
+        var model = new TasteModel(history, Now);
+        var picks = model.Recommend([unrelated, hop2, artistPeer], 3, Now, similarTo: seed);
+        Assert.Equal("Unrelated", picks[2].Track.Title);
+        Assert.Contains(picks.Take(2), p => p.Track.Title == "TwoHop");
+        Assert.Contains(picks.Take(2), p => p.Track.Title == "PeerTrack");
+    }
 }
