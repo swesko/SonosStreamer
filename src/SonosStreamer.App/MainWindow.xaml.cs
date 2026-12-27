@@ -1,0 +1,135 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using SonosStreamer.Core.Streaming;
+
+namespace SonosStreamer.App;
+
+/// <summary>
+/// The main window. Its code is split by topic:
+///   MainWindow.xaml.cs      start-up, shut-down, keyboard, status bar
+///   MainWindow.Speakers.cs  finding speakers, grouping rooms
+///   MainWindow.Playlist.cs  adding, sorting, searching, moving, saving
+///   MainWindow.Playback.cs  play, pause, volume, sleep timer, "now playing"
+///   MainWindow.Stats.cs     the charts
+/// </summary>
+public partial class MainWindow : Window
+{
+    private readonly MediaServer _server = new();
+    private readonly Settings _settings = Settings.Load();
+    private readonly ObservableCollection<string> _log = [];
+    private readonly DispatcherTimer _pollTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _volumeTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        Width = Math.Clamp(_settings.WindowWidth, MinWidth, Math.Max(MinWidth, SystemParameters.WorkArea.Width));
+        Height = Math.Clamp(_settings.WindowHeight, MinHeight, Math.Max(MinHeight, SystemParameters.WorkArea.Height));
+        if (_settings.Maximized) WindowState = WindowState.Maximized;
+
+        PlaylistView.ItemsSource = _playlist;
+        CollectionViewSource.GetDefaultView(_playlist).Filter = o => SearchBox.Text.Length == 0 || ((TrackItem)o).Matches(SearchBox.Text);
+        LogList.ItemsSource = _log;
+        _playlist.CollectionChanged += (_, _) => PlaylistChanged();
+        _pollTimer.Tick += async (_, _) => await PollAsync();
+        _volumeTimer.Tick += async (_, _) => await SendVolumeAsync();
+        PreviewKeyDown += Window_PreviewKeyDown;
+        SourceInitialized += (_, _) => WindowsFeatures.UseDarkTitleBar(this);
+        BuildSleepMenu();
+        PlaylistChanged();
+    }
+
+    private async void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        _server.Log += msg => Dispatcher.BeginInvoke(() => AddLog(msg));
+        _server.Start();
+        AddLog($"Music server listening on port {_server.Port}. Sonos downloads the original files from here.");
+
+        // Read the saved playlist and look for speakers at the same time.
+        var playlist = AddPathsAsync(_settings.Playlist.Where(File.Exists), sort: false);
+        await DiscoverAsync();
+        await playlist;
+        _pollTimer.Start();
+    }
+
+    private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        _settings.Playlist = _playlist.Select(p => p.Track.FilePath).ToList();
+        _settings.Maximized = WindowState == WindowState.Maximized;
+        _settings.WindowWidth = RestoreBounds.Width;
+        _settings.WindowHeight = RestoreBounds.Height;
+        _settings.Save();
+        WindowsFeatures.KeepAwake(false);
+        _server.Dispose();
+    }
+
+    private async void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        bool ctrl = Keyboard.Modifiers == ModifierKeys.Control;
+        bool typing = Keyboard.FocusedElement is TextBox;
+
+        if (e.Key == Key.Escape && ReferenceEquals(Keyboard.FocusedElement, SearchBox))
+        {
+            SearchBox.Clear();
+            PlaylistView.Focus();
+        }
+        else if (ctrl && e.Key == Key.F) { ShowStats(false); SearchBox.Focus(); SearchBox.SelectAll(); }
+        else if (ctrl && e.Key == Key.O) AddFiles_Click(sender, e);
+        else if (ctrl && e.Key == Key.S) SavePlaylist_Click(sender, e);
+        else if (typing) return;
+        else if (ctrl && e.Key == Key.Up) MoveSelected(-1);
+        else if (ctrl && e.Key == Key.Down) MoveSelected(+1);
+        else if (ctrl && e.Key == Key.Left) { e.Handled = true; await RunAsync(s => s.PreviousAsync()); }
+        else if (ctrl && e.Key == Key.Right) { e.Handled = true; await RunAsync(s => s.NextAsync()); }
+        else if (e.Key == Key.Space && Keyboard.FocusedElement is not CheckBox) { e.Handled = true; await TogglePlayAsync(); }
+        else return;
+        e.Handled = true;
+    }
+
+    // =====================================================================
+    //  Status bar and activity log
+    // =====================================================================
+
+    private void SetStatus(string text)
+    {
+        StatusText.Text = text;
+        AddLog(text);
+    }
+
+    private void AddLog(string text)
+    {
+        _log.Insert(0, $"{DateTime.Now:HH:mm:ss}  {text}");
+        while (_log.Count > 300) _log.RemoveAt(_log.Count - 1);
+    }
+
+    private void Log_Click(object sender, RoutedEventArgs e)
+    {
+        bool show = LogList.Visibility != Visibility.Visible;
+        LogList.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        LogIcon.RenderTransformOrigin = new Point(0.5, 0.5);
+        LogIcon.RenderTransform = new RotateTransform(show ? 180 : 0);
+    }
+
+    // =====================================================================
+    //  Helpers
+    // =====================================================================
+
+    internal static string FormatTime(TimeSpan t) => t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
+
+    private Geometry Shape(string name) => (Geometry)FindResource(name);
+
+    /// <summary>Opens the menu that belongs to a button, just below or above it.</summary>
+    private static void OpenMenu(Button button, System.Windows.Controls.Primitives.PlacementMode placement)
+    {
+        button.ContextMenu!.PlacementTarget = button;
+        button.ContextMenu.Placement = placement;
+        button.ContextMenu.IsOpen = true;
+    }
+}

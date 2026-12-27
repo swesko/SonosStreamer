@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Windows app (WPF user interface). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Lets the app also be compiled from Linux/macOS (it still only runs on Windows). -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>SonosStreamer</AssemblyName>
+    <RootNamespace>SonosStreamer.App</RootNamespace>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Version>1.1.0</Version>
+    <Product>Sonos Streamer</Product>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SonosStreamer.Core\SonosStreamer.Core.csproj" />
+    <Resource Include="app.ico" />
+  </ItemGroup>
+</Project>
