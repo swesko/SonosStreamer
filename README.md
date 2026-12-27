@@ -138,7 +138,7 @@ dotnet test
 dotnet publish src/SonosStreamer.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o dist/win-x64
 ```
 
-GitHub runs the tests and builds the app on every push. Pushing a tag such as `v1.2.0` also publishes a release.
+GitHub runs the tests and builds the app on every push. Pushing a tag such as `v1.2.1` also publishes a release.
 
 ## Licence
 

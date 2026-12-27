@@ -20,7 +20,7 @@
          would keep a second copy of everything in memory (about 130 MB). -->
     <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
     <EnableCompressionInSingleFile Condition="'$(PublishSingleFile)' == 'true'">true</EnableCompressionInSingleFile>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
     <Product>Sonos Streamer</Product>
   </PropertyGroup>
   <ItemGroup>
