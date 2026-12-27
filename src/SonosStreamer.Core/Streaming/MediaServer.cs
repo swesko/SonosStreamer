@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
@@ -51,6 +52,9 @@ public sealed class MediaServer : IDisposable
     }
 
     public void Register(Track track) => _tracks[track.Id] = track;
+
+    /// <summary>The track behind an id from one of our web addresses, or null.</summary>
+    public Track? Find(string? id) => id is not null && _tracks.TryGetValue(id, out var track) ? track : null;
 
     public Uri GetTrackUri(Track track, IPAddress localIp) =>
         new($"http://{localIp}:{Port}/track/{track.Id}{track.Extension}");
@@ -115,22 +119,24 @@ public sealed class MediaServer : IDisposable
 
     private static async Task<HttpRequest?> ReadRequestAsync(NetworkStream stream, CancellationToken ct)
     {
-        // Read bytes until the blank line that ends the HTTP headers (max 16 KB).
-        var buffer = new List<byte>(1024);
-        var one = new byte[1];
-        while (buffer.Count < 16_384)
+        // Read until the blank line that ends the HTTP headers (max 16 KB).
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        var buffer = new byte[2048];
+        int used = 0;
+        while (buffer.AsSpan(0, used).IndexOf("\r\n\r\n"u8) < 0)
         {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TimeSpan.FromSeconds(30));
-            int n = await stream.ReadAsync(one, timeout.Token);
+            if (used == buffer.Length)
+            {
+                if (used >= 16_384) return null;
+                Array.Resize(ref buffer, used * 2);
+            }
+            int n = await stream.ReadAsync(buffer.AsMemory(used), timeout.Token);
             if (n == 0) return null;
-            buffer.Add(one[0]);
-            int c = buffer.Count;
-            if (c >= 4 && buffer[c - 4] == '\r' && buffer[c - 3] == '\n' && buffer[c - 2] == '\r' && buffer[c - 1] == '\n')
-                break;
+            used += n;
         }
 
-        var lines = Encoding.ASCII.GetString(buffer.ToArray()).Split("\r\n");
+        var lines = Encoding.ASCII.GetString(buffer, 0, used).Split("\r\n");
         var first = lines[0].Split(' ');
         if (first.Length < 2) return null;
         var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -171,6 +177,7 @@ public sealed class MediaServer : IDisposable
 
         if (parts[0] == "art")
         {
+            if (_artCache.Count > 8) _artCache.Clear(); // pictures are big: only keep the last few
             var art = _artCache.GetOrAdd(id, _ => track.ReadArt());
             if (art is null)
             {
@@ -232,15 +239,19 @@ public sealed class MediaServer : IDisposable
             {
                 Log?.Invoke($"{remote} ← {track.DisplayTitle} ({track.FormatLabel}) bytes {start:N0}–{end:N0} of {length:N0}");
                 file.Seek(start, SeekOrigin.Begin);
-                var buf = new byte[64 * 1024];
-                long left = count;
-                while (left > 0)
+                var buf = ArrayPool<byte>.Shared.Rent(64 * 1024); // reused, not allocated for every request
+                try
                 {
-                    int n = await file.ReadAsync(buf.AsMemory(0, (int)Math.Min(buf.Length, left)), ct);
-                    if (n <= 0) break;
-                    await stream.WriteAsync(buf.AsMemory(0, n), ct);
-                    left -= n;
+                    long left = count;
+                    while (left > 0)
+                    {
+                        int n = await file.ReadAsync(buf.AsMemory(0, (int)Math.Min(buf.Length, left)), ct);
+                        if (n <= 0) return false; // the file became shorter: close, so the speaker notices
+                        await stream.WriteAsync(buf.AsMemory(0, n), ct);
+                        left -= n;
+                    }
                 }
+                finally { ArrayPool<byte>.Shared.Return(buf); }
             }
         }
         return !clientWantsClose;

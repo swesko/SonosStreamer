@@ -21,7 +21,16 @@
         <Border Background="{StaticResource Panel}">
             <DockPanel Margin="14,18,14,14">
                 <StackPanel DockPanel.Dock="Top">
-                    <TextBlock Text="Sonos Streamer" FontSize="19" FontWeight="Bold" Margin="4,0,0,20"/>
+                    <TextBlock Text="Sonos Streamer" FontSize="19" FontWeight="Bold" Margin="4,0,0,16"/>
+                    <RadioButton x:Name="PlaylistTab" Style="{StaticResource NavItem}" Checked="Tab_Checked" IsChecked="True">
+                        <StackPanel Orientation="Horizontal"><local:Icon Data="{StaticResource IcoList}" Margin="0,0,11,0"/><TextBlock Text="Playlist"/></StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="ForYouTab" Style="{StaticResource NavItem}" Checked="Tab_Checked">
+                        <StackPanel Orientation="Horizontal"><local:Icon Data="{StaticResource IcoSpark}" Margin="0,0,11,0"/><TextBlock Text="For you"/></StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="StatsTab" Style="{StaticResource NavItem}" Checked="Tab_Checked" Margin="0,1,0,18">
+                        <StackPanel Orientation="Horizontal"><local:Icon Data="{StaticResource IcoStats}" Margin="0,0,11,0"/><TextBlock Text="Stats"/></StackPanel>
+                    </RadioButton>
                     <DockPanel Margin="4,0,0,6">
                         <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="Refresh_Click" ToolTip="Search the network again" AutomationProperties.Name="Refresh speakers">
                             <local:Icon Data="{StaticResource IcoRefresh}"/>
@@ -78,7 +87,7 @@
 
         <!-- ============ RIGHT: playlist or stats ============ -->
         <DockPanel Grid.Column="1" Margin="20,16,14,0">
-            <DockPanel DockPanel.Dock="Top" Margin="0,0,6,10" LastChildFill="False">
+            <DockPanel x:Name="PlaylistTools" DockPanel.Dock="Top" Margin="0,0,6,10" LastChildFill="False">
                 <Button Style="{StaticResource FlatButton}" Click="AddFiles_Click" ToolTip="Add music files (Ctrl+O)">
                     <StackPanel Orientation="Horizontal"><local:Icon Data="{StaticResource IcoFile}" Margin="0,0,7,0"/><TextBlock Text="Add files"/></StackPanel>
                 </Button>
@@ -97,10 +106,7 @@
                     <local:Icon Data="{StaticResource IcoMore}" Width="20" Height="20"/>
                 </Button>
 
-                <Button x:Name="StatsButton" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Click="Stats_Click" Margin="8,0,0,0" ToolTip="Charts about the music in your playlist">
-                    <StackPanel Orientation="Horizontal"><local:Icon x:Name="StatsIcon" Data="{StaticResource IcoStats}" Margin="0,0,7,0"/><TextBlock x:Name="StatsLabel" Text="Stats"/></StackPanel>
-                </Button>
-                <Grid x:Name="SearchArea" DockPanel.Dock="Right" Width="230">
+                <Grid DockPanel.Dock="Right" Width="230">
                     <TextBox x:Name="SearchBox" Padding="30,0,8,0" TextChanged="SearchBox_TextChanged" AutomationProperties.Name="Search the playlist" ToolTip="Search the playlist (Ctrl+F)"/>
                     <local:Icon Data="{StaticResource IcoSearch}" Width="15" Height="15" HorizontalAlignment="Left" Margin="10,0,0,0" Foreground="{StaticResource SubText}"/>
                     <TextBlock x:Name="SearchHint" Text="Search" Foreground="{StaticResource SubText}" VerticalAlignment="Center" Margin="33,0,0,0" IsHitTestVisible="False"/>
@@ -108,7 +114,7 @@
             </DockPanel>
 
             <Grid>
-                <ListView x:Name="PlaylistView" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Text}" Padding="0"
+                <ListView x:Name="PlaylistView" ItemContainerStyle="{StaticResource TrackRow}" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Text}" Padding="0"
                           SelectionMode="Extended" SizeChanged="PlaylistView_SizeChanged" GridViewColumnHeader.Click="Header_Click"
                           MouseDoubleClick="PlaylistView_MouseDoubleClick" KeyDown="PlaylistView_KeyDown"
                           PreviewMouseLeftButtonDown="PlaylistView_MouseDown" PreviewMouseMove="PlaylistView_MouseMove"
@@ -117,6 +123,7 @@
                         <ContextMenu Opened="RowMenu_Opened">
                             <MenuItem Header="Play" Click="RowPlay_Click" InputGestureText="Enter"/>
                             <MenuItem Header="Play next" Click="RowPlayNext_Click"/>
+                            <MenuItem Header="More like this" Click="RowSimilar_Click"/>
                             <Separator/>
                             <MenuItem Header="Move up" Click="RowUp_Click" InputGestureText="Ctrl+Up"/>
                             <MenuItem Header="Move down" Click="RowDown_Click" InputGestureText="Ctrl+Down"/>
@@ -125,48 +132,9 @@
                             <MenuItem Header="Remove from playlist" Click="Remove_Click" InputGestureText="Delete"/>
                         </ContextMenu>
                     </ListView.ContextMenu>
-                    <ListView.ItemContainerStyle>
-                        <Style TargetType="ListViewItem">
-                            <Setter Property="Foreground" Value="{StaticResource Text}"/>
-                            <Setter Property="ToolTip" Value="{Binding ToolTip}"/>
-                            <Setter Property="ToolTipService.InitialShowDelay" Value="900"/>
-                            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="ListViewItem">
-                                        <Border x:Name="b" Background="Transparent" CornerRadius="6" Height="36">
-                                            <GridViewRowPresenter Content="{TemplateBinding Content}" Columns="{TemplateBinding GridView.ColumnCollection}" VerticalAlignment="Center"/>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Panel}"/></Trigger>
-                                            <Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Raised}"/></Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsPlaying}" Value="True">
-                                    <Setter Property="Foreground" Value="{StaticResource Accent}"/>
-                                    <Setter Property="FontWeight" Value="SemiBold"/>
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding IsPlayable}" Value="False">
-                                    <Setter Property="Foreground" Value="{StaticResource SubText}"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </ListView.ItemContainerStyle>
                     <ListView.View>
                         <GridView AllowsColumnReorder="False">
-                            <GridViewColumn Width="34">
-                                <GridViewColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <local:Icon x:Name="mark" Data="{StaticResource IcoVolume}" Width="15" Height="15" Visibility="Hidden"/>
-                                        <DataTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding IsPlaying}" Value="True"><Setter TargetName="mark" Property="Visibility" Value="Visible"/></DataTrigger>
-                                        </DataTemplate.Triggers>
-                                    </DataTemplate>
-                                </GridViewColumn.CellTemplate>
-                            </GridViewColumn>
+                            <GridViewColumn Width="34" CellTemplate="{StaticResource PlayingMark}"/>
                             <GridViewColumn x:Name="TitleColumn">
                                 <GridViewColumnHeader Tag="Title" Content="Title"/>
                                 <GridViewColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/></DataTemplate></GridViewColumn.CellTemplate>
@@ -207,6 +175,59 @@
                     <TextBlock x:Name="EmptyText" Foreground="{StaticResource SubText}" HorizontalAlignment="Center"/>
                 </StackPanel>
 
+                <!-- For you page -->
+                <DockPanel x:Name="ForYouPage" Visibility="Collapsed">
+                    <StackPanel DockPanel.Dock="Top" Margin="6,4,6,12">
+                        <TextBlock x:Name="ForYouTitle" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="ForYouText" Foreground="{StaticResource SubText}" TextWrapping="Wrap" Margin="0,4,0,14"/>
+                        <DockPanel LastChildFill="False">
+                            <Button x:Name="PlayPicksButton" Style="{StaticResource FlatButton}" Background="{StaticResource AccentDark}" Click="PlayPicks_Click" ToolTip="Adds these to your playlist and starts them">
+                                <StackPanel Orientation="Horizontal"><local:Icon Data="{StaticResource IcoPlay}" Filled="True" Width="13" Height="13" Margin="0,0,8,0"/><TextBlock Text="Play all"/></StackPanel>
+                            </Button>
+                            <Button x:Name="MorePicksButton" Style="{StaticResource FlatButton}" Click="MorePicks_Click" Margin="8,0,0,0">
+                                <StackPanel Orientation="Horizontal"><local:Icon Data="{StaticResource IcoRefresh}" Margin="0,0,7,0"/><TextBlock Text="Different picks"/></StackPanel>
+                            </Button>
+                            <Button x:Name="BackToForYou" Style="{StaticResource FlatButton}" Click="BackToForYou_Click" Margin="8,0,0,0" Content="Back to For you" Visibility="Collapsed"/>
+                            <Button x:Name="FoldersButton" DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Click="Folders_Click" ToolTip="Which music to choose from">
+                                <Button.ContextMenu><ContextMenu x:Name="FoldersMenu"/></Button.ContextMenu>
+                                <StackPanel Orientation="Horizontal"><local:Icon Data="{StaticResource IcoFolder}" Margin="0,0,7,0"/><TextBlock Text="Music folders"/></StackPanel>
+                            </Button>
+                            <CheckBox x:Name="KeepGoingBox" DockPanel.Dock="Right" Content="Keep the music going" Margin="0,0,8,0" Click="KeepGoing_Click"
+                                      ToolTip="When the playlist is nearly finished, adds similar tracks from your music folders"/>
+                        </DockPanel>
+                    </StackPanel>
+                    <ListView x:Name="PicksView" ItemContainerStyle="{StaticResource TrackRow}" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Text}" Padding="0"
+                              SelectionMode="Single" SizeChanged="PicksView_SizeChanged" MouseDoubleClick="PicksView_MouseDoubleClick" KeyDown="PicksView_KeyDown"
+                              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListView.ContextMenu>
+                            <ContextMenu Opened="PicksMenu_Opened">
+                                <MenuItem Header="Play" Click="PickPlay_Click" InputGestureText="Enter"/>
+                                <MenuItem Header="Add to playlist" Click="PickAdd_Click"/>
+                                <MenuItem Header="More like this" Click="PickSimilar_Click"/>
+                                <Separator/>
+                                <MenuItem Header="Don't recommend this" Click="PickHide_Click" InputGestureText="Delete"/>
+                            </ContextMenu>
+                        </ListView.ContextMenu>
+                        <ListView.View>
+                            <GridView AllowsColumnReorder="False">
+                                <GridViewColumn Width="34" CellTemplate="{StaticResource PlayingMark}"/>
+                                <GridViewColumn x:Name="PickTitle" Header="Title">
+                                    <GridViewColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/></DataTemplate></GridViewColumn.CellTemplate>
+                                </GridViewColumn>
+                                <GridViewColumn x:Name="PickArtist" Header="Artist">
+                                    <GridViewColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Artist}" TextTrimming="CharacterEllipsis"/></DataTemplate></GridViewColumn.CellTemplate>
+                                </GridViewColumn>
+                                <GridViewColumn x:Name="PickReason" Header="Why">
+                                    <GridViewColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Reason}" Foreground="{StaticResource SubText}" FontWeight="Normal" TextTrimming="CharacterEllipsis"/></DataTemplate></GridViewColumn.CellTemplate>
+                                </GridViewColumn>
+                                <GridViewColumn Header="Time" Width="66">
+                                    <GridViewColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Length}" Foreground="{StaticResource SubText}" FontWeight="Normal"/></DataTemplate></GridViewColumn.CellTemplate>
+                                </GridViewColumn>
+                            </GridView>
+                        </ListView.View>
+                    </ListView>
+                </DockPanel>
+
                 <!-- Stats page -->
                 <ScrollViewer x:Name="StatsPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                     <ScrollViewer.Resources>
@@ -232,6 +253,10 @@
                             <StackPanel><TextBlock x:Name="StatLossless" FontSize="26" FontWeight="SemiBold"/><TextBlock Text="Lossless" Foreground="{StaticResource SubText}"/></StackPanel>
                         </UniformGrid>
                         <TextBlock x:Name="StatSkipped" Foreground="{StaticResource Warn}" TextWrapping="Wrap" Margin="0,-8,0,20" Visibility="Collapsed"/>
+                        <StackPanel x:Name="HeardSection" Margin="0,0,0,24">
+                            <TextBlock Text="Artists you play to the end most" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                            <ItemsControl x:Name="HeardBars" ItemTemplate="{StaticResource BarRow}" Focusable="False"/>
+                        </StackPanel>
                         <TextBlock Text="Tracks by format" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
                         <ItemsControl x:Name="FormatBars" ItemTemplate="{StaticResource BarRow}" Focusable="False"/>
                         <TextBlock Text="Tracks by sound quality" FontSize="15" FontWeight="SemiBold" Margin="0,24,0,6"/>
@@ -259,7 +284,10 @@
                         </Border>
                         <Border x:Name="Cover" CornerRadius="8"/>
                     </Grid>
-                    <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                    <Button x:Name="LikeButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="Like_Click" Visibility="Collapsed" ToolTip="Like: recommend more of this" AutomationProperties.Name="Like">
+                        <local:Icon x:Name="LikeIcon" Data="{StaticResource IcoHeart}" Width="18" Height="18"/>
+                    </Button>
+                    <StackPanel Margin="14,0,6,0" VerticalAlignment="Center">
                         <TextBlock x:Name="NowTitle" Text="Nothing playing" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                         <TextBlock x:Name="NowArtist" Foreground="{StaticResource SubText}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                         <Border x:Name="FormatBadge" Background="{StaticResource AccentDark}" CornerRadius="5" Padding="7,2" Margin="0,6,0,0" HorizontalAlignment="Left" Visibility="Collapsed">

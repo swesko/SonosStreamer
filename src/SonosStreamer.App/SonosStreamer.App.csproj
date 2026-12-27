@@ -11,9 +11,21 @@
     <AssemblyName>SonosStreamer</AssemblyName>
     <RootNamespace>SonosStreamer.App</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.1.0</Version>
+    <!-- Memory: one shared, compacting memory manager instead of one that trades memory for speed,
+         and only English texts from the .NET libraries. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- One small .exe that unpacks itself on its first start. Running from the packed file instead
+         would keep a second copy of everything in memory (about 130 MB). -->
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <EnableCompressionInSingleFile Condition="'$(PublishSingleFile)' == 'true'">true</EnableCompressionInSingleFile>
+    <Version>1.2.0</Version>
     <Product>Sonos Streamer</Product>
   </PropertyGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\SonosStreamer.Core\SonosStreamer.Core.csproj" />
     <Resource Include="app.ico" />

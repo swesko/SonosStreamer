@@ -16,7 +16,7 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - run: dotnet test tests/SonosStreamer.Tests -c Release
-      - run: dotnet publish src/SonosStreamer.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o dist
+      - run: dotnet publish src/SonosStreamer.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o dist
       - uses: actions/upload-artifact@v4
         with:
           name: SonosStreamer-win-x64

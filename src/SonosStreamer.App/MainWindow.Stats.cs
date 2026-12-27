@@ -12,24 +12,8 @@ public partial class MainWindow
         public GridLength Empty => new(1 - Bar.Fraction, GridUnitType.Star);
     }
 
-    private void Stats_Click(object sender, RoutedEventArgs e) => ShowStats(StatsPage.Visibility != Visibility.Visible);
-
-    private void ShowStats(bool show)
-    {
-        StatsPage.Visibility = show && _playlist.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (show && _playlist.Count == 0) SetStatus("Add some music first to see its stats.");
-        show = StatsPage.Visibility == Visibility.Visible;
-        PlaylistView.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
-        SearchArea.Visibility = show ? Visibility.Hidden : Visibility.Visible;
-        StatsLabel.Text = show ? "Playlist" : "Stats";
-        StatsIcon.Data = Shape(show ? "IcoList" : "IcoStats");
-        if (show) UpdateStats();
-        ShowEmptyHint();
-    }
-
     private void UpdateStats()
     {
-        if (_playlist.Count == 0) { ShowStats(false); return; }
         var stats = LibraryStats.From(_playlist.Select(p => p.Track).ToList());
         StatTracks.Text = stats.TrackCount.ToString("N0");
         StatTime.Text = LibraryStats.FormatDuration(stats.Duration);
@@ -37,6 +21,10 @@ public partial class MainWindow
         StatLossless.Text = stats.LosslessShare.ToString("P0");
         StatSkipped.Text = $"{stats.UnplayableCount:N0} of these can't play on Sonos and will be skipped. Hover over them in the playlist to see why.";
         StatSkipped.Visibility = stats.UnplayableCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var heard = _taste?.TopArtists(8) ?? [];
+        HeardSection.Visibility = heard.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        HeardBars.ItemsSource = heard.Select(a => new BarRow(new StatBar(a.Artist, a.Plays, a.Plays.ToString("N0"),
+            $"{a.Artist}: {a.Plays:N0} {(a.Plays == 1 ? "track" : "tracks")} played to the end", (double)a.Plays / heard[0].Plays))).ToList();
         FormatBars.ItemsSource = stats.Formats.Select(b => new BarRow(b)).ToList();
         QualityBars.ItemsSource = stats.Qualities.Select(b => new BarRow(b)).ToList();
         ArtistBars.ItemsSource = stats.Artists.Select(b => new BarRow(b)).ToList();

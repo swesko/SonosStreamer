@@ -10,6 +10,8 @@
     <Geometry x:Key="IcoRepeat">M4,11 V10 C4,8 5.5,6.5 7.5,6.5 H20 M17,3.5 L20,6.5 L17,9.5 M20,13 V14 C20,16 18.5,17.5 16.5,17.5 H4 M7,14.5 L4,17.5 L7,20.5</Geometry>
     <Geometry x:Key="IcoVolume">M4,9.5 H7.5 L12,5.5 V18.5 L7.5,14.5 H4 Z M15.5,9 A4.5,4.5 0 0 1 15.5,15 M18,6 A9,9 0 0 1 18,18</Geometry>
     <Geometry x:Key="IcoMuted">M4,9.5 H7.5 L12,5.5 V18.5 L7.5,14.5 H4 Z M16,9.5 L21,14.5 M21,9.5 L16,14.5</Geometry>
+    <Geometry x:Key="IcoHeart">M12,20 C5,15 3,11.8 3,8.8 C3,6.2 5,4.5 7.3,4.5 C9.2,4.5 10.9,5.5 12,7.3 C13.1,5.5 14.8,4.5 16.7,4.5 C19,4.5 21,6.2 21,8.8 C21,11.8 19,15 12,20 Z</Geometry>
+    <Geometry x:Key="IcoSpark">M11,3 L13.2,9.3 L19.5,11.5 L13.2,13.7 L11,20 L8.8,13.7 L2.5,11.5 L8.8,9.3 Z M19,3 V7 M17,5 H21</Geometry>
     <Geometry x:Key="IcoFile">M12,5 V19 M5,12 H19</Geometry>
     <Geometry x:Key="IcoFolder">M3,6.5 C3,5.7 3.7,5 4.5,5 H9.5 L12,7.5 H19.5 C20.3,7.5 21,8.2 21,9 V17.5 C21,18.3 20.3,19 19.5,19 H4.5 C3.7,19 3,18.3 3,17.5 Z</Geometry>
     <Geometry x:Key="IcoSearch">M10.5,4 A6.5,6.5 0 1 1 10.49,4 Z M15.5,15.5 L20,20</Geometry>

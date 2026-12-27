@@ -65,6 +65,7 @@ public partial class MainWindow
         if (sameSpeaker) return; // the list was only refreshed: playback carries on
 
         ForgetQueue();
+        Learn(_tracker.Finish(DateTimeOffset.UtcNow));
         _settings.LastSpeaker = group.Coordinator.RoomName;
         SetStatus($"Connected to {group.DisplayName}.");
         _ = PollAsync();

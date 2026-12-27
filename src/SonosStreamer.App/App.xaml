@@ -298,6 +298,65 @@
                 </Setter>
             </Style>
 
+            <!-- ===== Pages: playlist, for you, stats ===== -->
+            <Style x:Key="NavItem" TargetType="RadioButton">
+                <Setter Property="Foreground" Value="{StaticResource SubText}"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Margin" Value="0,1"/>
+                <Setter Property="GroupName" Value="Pages"/>
+                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="b" Background="Transparent" CornerRadius="8" Padding="10,8"><ContentPresenter/></Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Raised}"/></Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="b" Property="Background" Value="{StaticResource Raised}"/>
+                                    <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- ===== Track rows ===== -->
+            <DataTemplate x:Key="PlayingMark">
+                <local:Icon x:Name="mark" Data="{StaticResource IcoVolume}" Width="15" Height="15" Visibility="Hidden"/>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding IsPlaying}" Value="True"><Setter TargetName="mark" Property="Visibility" Value="Visible"/></DataTrigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+            <Style x:Key="TrackRow" TargetType="ListViewItem">
+                <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                <Setter Property="ToolTip" Value="{Binding ToolTip}"/>
+                <Setter Property="ToolTipService.InitialShowDelay" Value="900"/>
+                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ListViewItem">
+                            <Border x:Name="b" Background="Transparent" CornerRadius="6" Height="36">
+                                <GridViewRowPresenter Content="{TemplateBinding Content}" Columns="{TemplateBinding GridView.ColumnCollection}" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Panel}"/></Trigger>
+                                <Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Raised}"/></Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                        <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+                        <Setter Property="FontWeight" Value="SemiBold"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsPlayable}" Value="False">
+                        <Setter Property="Foreground" Value="{StaticResource SubText}"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+
             <!-- ===== Playlist header (click to sort) ===== -->
             <Style TargetType="GridViewColumnHeader">
                 <Setter Property="Foreground" Value="{StaticResource SubText}"/>

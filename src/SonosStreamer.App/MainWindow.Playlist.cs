@@ -76,18 +76,19 @@ public partial class MainWindow
         // from the last time the app was open can go on downloading it.
         foreach (var item in added.Where(i => i.IsPlayable)) _server.Register(item.Track);
         _playlist.AddRange(added);
+        QueueAdded(added);
 
         int skipped = added.Count(i => !i.IsPlayable);
         SetStatus((added.Count == 1 ? "Added 1 track." : $"Added {added.Count:N0} tracks.") +
                   (skipped > 0 ? $" {skipped:N0} can't play on Sonos; hover over them to see why." : ""));
-
-        // Already playing this playlist? Then the speaker's queue gets the new tracks too.
-        EditQueue(async sonos =>
-        {
-            foreach (var item in added.Where(i => i.IsPlayable))
-                await QueueLoader.AddOneAsync(sonos, _server, item.Track, 0);
-        });
     }
+
+    /// <summary>Is the speaker already playing this playlist? Then its queue gets the new tracks too.</summary>
+    private void QueueAdded(List<TrackItem> added) => EditQueue(async sonos =>
+    {
+        foreach (var item in added.Where(i => i.IsPlayable))
+            await QueueLoader.AddOneAsync(sonos, _server, item.Track, 0);
+    });
 
     private static List<Track> ReadTracks(List<string> input, bool sort)
     {
@@ -113,7 +114,8 @@ public partial class MainWindow
         return result;
 
         static List<Track> Load(IEnumerable<string> files) =>
-            files.Where(f => Track.IsSupportedExtension(f) && File.Exists(f)).AsParallel().AsOrdered().Select(Track.Load).ToList();
+            files.Where(f => Track.IsSupportedExtension(f) && File.Exists(f)).AsParallel().AsOrdered()
+                .WithDegreeOfParallelism(Math.Max(1, Environment.ProcessorCount / 2)).Select(Track.Load).ToList();
     }
 
     // =====================================================================
@@ -311,14 +313,14 @@ public partial class MainWindow
     {
         PlaylistSummary.Text = _playlist.Count == 0 ? "" :
             $"{_playlist.Count:N0} {(_playlist.Count == 1 ? "track" : "tracks")}, {LibraryStats.FormatDuration(TimeSpan.FromSeconds(_playlist.Sum(p => p.Track.Duration.TotalSeconds)))}";
+        _shownId = null; // look up the playing row again
         ShowEmptyHint();
-        if (StatsPage.Visibility == Visibility.Visible) UpdateStats();
+        if (StatsTab.IsChecked == true) UpdateStats();
     }
 
     private void ShowEmptyHint()
     {
-        bool stats = StatsPage.Visibility == Visibility.Visible;
-        EmptyHint.Visibility = PlaylistView.Items.Count == 0 && !(stats && _playlist.Count > 0) ? Visibility.Visible : Visibility.Collapsed;
+        EmptyHint.Visibility = PlaylistTab.IsChecked == true && PlaylistView.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         bool searching = _playlist.Count > 0;
         EmptyTitle.Text = searching ? "No matches" : "Drop music here";
         EmptyText.Text = searching ? "Try another word, or press Esc to clear the search." : "Files or whole folders: FLAC, ALAC, WAV, AIFF, MP3, AAC, OGG, WMA";

@@ -42,9 +42,14 @@ public sealed class Track
     public required string MimeType { get; init; }
     public long FileSize { get; init; }
 
+    /// <summary>When the file last changed; lets the library skip files it has already read.</summary>
+    public long ModifiedTicks { get; init; }
+
     public string Title { get; init; } = "";
     public string Artist { get; init; } = "";
     public string Album { get; init; } = "";
+    public string Genre { get; init; } = "";
+    public int Year { get; init; }
     public uint TrackNumber { get; init; }
     public TimeSpan Duration { get; init; }
 
@@ -104,7 +109,8 @@ public sealed class Track
         var fullPath = System.IO.Path.GetFullPath(path);
         var ext = System.IO.Path.GetExtension(fullPath).ToLowerInvariant();
         var id = MakeId(fullPath);
-        long size = new FileInfo(fullPath).Length;
+        var info = new FileInfo(fullPath);
+        long size = info.Length, modified = info.LastWriteTimeUtc.Ticks;
 
         if (!MimeTypes.TryGetValue(ext, out var mime))
         {
@@ -147,9 +153,12 @@ public sealed class Track
                 Extension = ext,
                 MimeType = mime,
                 FileSize = size,
+                ModifiedTicks = modified,
                 Title = tag.Title ?? "",
                 Artist = tag.FirstPerformer ?? tag.FirstAlbumArtist ?? "",
                 Album = tag.Album ?? "",
+                Genre = tag.JoinedGenres ?? "",
+                Year = (int)tag.Year,
                 TrackNumber = tag.Track,
                 Duration = p?.Duration ?? TimeSpan.Zero,
                 Codec = codec,
@@ -165,7 +174,7 @@ public sealed class Track
         {
             return new Track
             {
-                Id = id, FilePath = fullPath, Extension = ext, MimeType = mime, FileSize = size,
+                Id = id, FilePath = fullPath, Extension = ext, MimeType = mime, FileSize = size, ModifiedTicks = modified,
                 Problem = "Could not read this file: " + ex.Message,
             };
         }

@@ -9,12 +9,17 @@ public sealed class Settings
     public List<string> Playlist { get; set; } = [];
     public string? LastSpeaker { get; set; }
     public List<string> ManualSpeakerIps { get; set; } = [];
+    public List<string> MusicFolders { get; set; } = [];
+    public bool KeepGoing { get; set; }
     public double WindowWidth { get; set; } = 1200;
     public double WindowHeight { get; set; } = 760;
     public bool Maximized { get; set; }
 
-    private static string FilePath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SonosStreamer", "settings.json");
+    /// <summary>Where the app keeps its own files.</summary>
+    public static string PathOf(string file) =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SonosStreamer", file);
+
+    private static string FilePath => PathOf("settings.json");
 
     public static Settings Load()
     {

@@ -16,6 +16,7 @@ namespace SonosStreamer.App;
 ///   MainWindow.Speakers.cs  finding speakers, grouping rooms
 ///   MainWindow.Playlist.cs  adding, sorting, searching, moving, saving
 ///   MainWindow.Playback.cs  play, pause, volume, sleep timer, "now playing"
+///   MainWindow.ForYou.cs    recommendations and what the app learns
 ///   MainWindow.Stats.cs     the charts
 /// </summary>
 public partial class MainWindow : Window
@@ -42,6 +43,8 @@ public partial class MainWindow : Window
         _volumeTimer.Tick += async (_, _) => await SendVolumeAsync();
         PreviewKeyDown += Window_PreviewKeyDown;
         SourceInitialized += (_, _) => WindowsFeatures.UseDarkTitleBar(this);
+        StateChanged += async (_, _) => { if (WindowState != WindowState.Minimized) await PollAsync(); };
+        KeepGoingBox.IsChecked = _settings.KeepGoing;
         BuildSleepMenu();
         PlaylistChanged();
     }
@@ -56,11 +59,13 @@ public partial class MainWindow : Window
         var playlist = AddPathsAsync(_settings.Playlist.Where(File.Exists), sort: false);
         await DiscoverAsync();
         await playlist;
+        await LoadTasteAsync();
         _pollTimer.Start();
     }
 
     private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        Learn(_tracker.Finish(DateTimeOffset.UtcNow));
         _settings.Playlist = _playlist.Select(p => p.Track.FilePath).ToList();
         _settings.Maximized = WindowState == WindowState.Maximized;
         _settings.WindowWidth = RestoreBounds.Width;
@@ -80,7 +85,7 @@ public partial class MainWindow : Window
             SearchBox.Clear();
             PlaylistView.Focus();
         }
-        else if (ctrl && e.Key == Key.F) { ShowStats(false); SearchBox.Focus(); SearchBox.SelectAll(); }
+        else if (ctrl && e.Key == Key.F) { PlaylistTab.IsChecked = true; SearchBox.Focus(); SearchBox.SelectAll(); }
         else if (ctrl && e.Key == Key.O) AddFiles_Click(sender, e);
         else if (ctrl && e.Key == Key.S) SavePlaylist_Click(sender, e);
         else if (typing) return;
@@ -88,7 +93,7 @@ public partial class MainWindow : Window
         else if (ctrl && e.Key == Key.Down) MoveSelected(+1);
         else if (ctrl && e.Key == Key.Left) { e.Handled = true; await RunAsync(s => s.PreviousAsync()); }
         else if (ctrl && e.Key == Key.Right) { e.Handled = true; await RunAsync(s => s.NextAsync()); }
-        else if (e.Key == Key.Space && Keyboard.FocusedElement is not CheckBox) { e.Handled = true; await TogglePlayAsync(); }
+        else if (e.Key == Key.Space && Keyboard.FocusedElement is not (CheckBox or RadioButton)) { e.Handled = true; await TogglePlayAsync(); }
         else return;
         e.Handled = true;
     }
@@ -115,6 +120,22 @@ public partial class MainWindow : Window
         LogList.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         LogIcon.RenderTransformOrigin = new Point(0.5, 0.5);
         LogIcon.RenderTransform = new RotateTransform(show ? 180 : 0);
+    }
+
+    // =====================================================================
+    //  Pages
+    // =====================================================================
+
+    private void Tab_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!IsInitialized) return;
+        static Visibility If(bool? on) => on == true ? Visibility.Visible : Visibility.Collapsed;
+        PlaylistTools.Visibility = PlaylistView.Visibility = If(PlaylistTab.IsChecked);
+        ForYouPage.Visibility = If(ForYouTab.IsChecked);
+        StatsPage.Visibility = If(StatsTab.IsChecked);
+        ShowEmptyHint();
+        if (StatsTab.IsChecked == true) UpdateStats();
+        if (ForYouTab.IsChecked == true) _ = OpenForYouAsync();
     }
 
     // =====================================================================

@@ -4,11 +4,13 @@ using SonosStreamer.Core.Library;
 namespace SonosStreamer.App;
 
 /// <summary>One row of the playlist on screen.</summary>
-public sealed class TrackItem(Track track) : INotifyPropertyChanged
+public sealed class TrackItem(Track track, string reason = "") : INotifyPropertyChanged
 {
     private bool _isPlaying;
 
     public Track Track { get; } = track;
+    /// <summary>Why it was recommended (empty for tracks you added yourself).</summary>
+    public string Reason { get; } = reason;
     public string Title => Track.DisplayTitle;
     public string Artist => Track.Artist;
     public string Album => Track.Album;

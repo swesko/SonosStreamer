@@ -35,6 +35,8 @@ public partial class MainWindow
     private bool _settingVolumeFromSpeaker;
     private DateTime _volumeTouchedAt = DateTime.MinValue;
     private string? _coverTrackId;
+    private string? _shownId;
+    private TrackItem? _playingRow;
 
     // =====================================================================
     //  The speaker's queue
@@ -275,10 +277,13 @@ public partial class MainWindow
         {
             var state = await sonos.GetStateAsync();
             var position = await sonos.GetPositionAsync();
-            bool showVolume = DateTime.UtcNow - _volumeTouchedAt > TimeSpan.FromSeconds(2);
+            // Things that rarely change are asked less often, and not at all while nobody can see them.
+            bool visible = WindowState != WindowState.Minimized;
+            bool showVolume = visible && _pollCount % 3 == 0 && DateTime.UtcNow - _volumeTouchedAt > TimeSpan.FromSeconds(2);
             int volume = showVolume ? await sonos.GetVolumeAsync() : 0;
             bool muted = showVolume && await sonos.GetMuteAsync();
-            bool slowTurn = _pollCount++ % 5 == 0; // these change rarely
+            bool slowTurn = visible && _pollCount % 6 == 0;
+            _pollCount++;
             var sleep = slowTurn ? await sonos.GetSleepTimerAsync() : null;
             var modeBefore = _playMode;
             var mode = slowTurn ? await sonos.GetPlayModeAsync() : null;
@@ -287,6 +292,8 @@ public partial class MainWindow
             if (_pollFailures >= 3) SetStatus("Back in contact with the speaker.");
             _pollFailures = 0;
             _state = state;
+            bool busy = state is TransportState.Playing or TransportState.Transitioning;
+            _pollTimer.Interval = TimeSpan.FromSeconds(busy && visible ? 1 : 4);
             ShowNowPlaying(position);
             if (showVolume && DateTime.UtcNow - _volumeTouchedAt > TimeSpan.FromSeconds(2))
             {
@@ -311,14 +318,38 @@ public partial class MainWindow
         PlayIcon.Data = Shape(active ? "IcoPause" : "IcoPlay");
 
         var id = MediaServer.TryGetTrackId(pos.TrackUri);
-        var ours = id is null ? null : _playlist.FirstOrDefault(p => p.Track.Id == id);
-        foreach (var item in _playlist) item.IsPlaying = item == ours;
-        _currentIsOurs = ours is not null;
-        WindowsFeatures.KeepAwake(active && ours is not null);
+        var t = _server.Find(id);
+        _currentIsOurs = t is not null;
+        WindowsFeatures.KeepAwake(active && t is not null);
+        Learn(_tracker.Observe(t, _state == TransportState.Playing, pos.Position, DateTimeOffset.UtcNow));
 
-        if (ours is not null)
+        if (id != _shownId || t is null) ShowTrack(t, id, pos);
+        if (active && t is not null) KeepGoing(t);
+
+        if (_seeking && Mouse.LeftButton == MouseButtonState.Released) _seeking = false; // let go outside the slider
+        if (!_seeking)
         {
-            var t = ours.Track;
+            ProgressSlider.Maximum = Math.Max(1, pos.Duration.TotalSeconds);
+            ProgressSlider.Value = Math.Min(pos.Position.TotalSeconds, ProgressSlider.Maximum);
+            ElapsedText.Text = FormatTime(pos.Position);
+        }
+        DurationText.Text = FormatTime(pos.Duration);
+    }
+
+    /// <summary>Title, cover and highlighted row. Only needed when the track changes, not every second.</summary>
+    private void ShowTrack(Track? t, string? id, PositionInfo pos)
+    {
+        _shownId = id;
+        var row = t is null ? null : _playlist.FirstOrDefault(p => p.Track.Id == t.Id);
+        if (_playingRow != row)
+        {
+            if (_playingRow is not null) _playingRow.IsPlaying = false;
+            if (row is not null) row.IsPlaying = true;
+            _playingRow = row;
+        }
+
+        if (t is not null)
+        {
             NowTitle.Text = t.DisplayTitle;
             NowArtist.Text = JoinNames(t.Artist, t.Album);
             FormatBadgeText.Text = (t.IsLossless ? "Bit-perfect, " : "Original file, ") + t.FormatLabel;
@@ -332,18 +363,10 @@ public partial class MainWindow
             // Someone started something else on this speaker, for example from the Sonos app.
             if (other && id is null && _queueMatchesPlaylist && !_loadingQueue) ForgetQueue();
         }
-        FormatBadge.Visibility = ours is not null ? Visibility.Visible : Visibility.Collapsed;
-        ShowCover(ours?.Track);
-        Title = active && NowTitle.Text.Length > 0 ? $"{NowTitle.Text} - Sonos Streamer" : "Sonos Streamer";
-
-        if (_seeking && Mouse.LeftButton == MouseButtonState.Released) _seeking = false; // let go outside the slider
-        if (!_seeking)
-        {
-            ProgressSlider.Maximum = Math.Max(1, pos.Duration.TotalSeconds);
-            ProgressSlider.Value = Math.Min(pos.Position.TotalSeconds, ProgressSlider.Maximum);
-            ElapsedText.Text = FormatTime(pos.Position);
-        }
-        DurationText.Text = FormatTime(pos.Duration);
+        FormatBadge.Visibility = LikeButton.Visibility = t is not null ? Visibility.Visible : Visibility.Collapsed;
+        ShowLike(t);
+        ShowCover(t);
+        Title = pos.TrackUri.Length > 0 ? $"{NowTitle.Text} - Sonos Streamer" : "Sonos Streamer";
     }
 
     private static string JoinNames(string artist, string album) => string.Join(" · ", new[] { artist, album }.Where(s => s.Length > 0));
