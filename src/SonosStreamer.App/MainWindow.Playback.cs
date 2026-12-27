@@ -324,7 +324,7 @@ public partial class MainWindow
         Learn(_tracker.Observe(t, _state == TransportState.Playing, pos.Position, DateTimeOffset.UtcNow));
 
         if (id != _shownId || t is null) ShowTrack(t, id, pos);
-        if (active && t is not null) KeepGoing(t);
+        if (active && t is not null) _ = KeepGoingAsync(t);
 
         if (_seeking && Mouse.LeftButton == MouseButtonState.Released) _seeking = false; // let go outside the slider
         if (!_seeking)

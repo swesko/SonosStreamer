@@ -19,9 +19,20 @@ public partial class MainWindow
         StatTime.Text = LibraryStats.FormatDuration(stats.Duration);
         StatSize.Text = LibraryStats.FormatSize(stats.Bytes);
         StatLossless.Text = stats.LosslessShare.ToString("P0");
+        double share = Math.Clamp(stats.LosslessShare, 0, 1);
+        LosslessRatioFilled.Width = new GridLength(share, GridUnitType.Star);
+        LosslessRatioEmpty.Width = new GridLength(1 - share, GridUnitType.Star);
         StatSkipped.Text = $"{stats.UnplayableCount:N0} of these can't play on Sonos and will be skipped. Hover over them in the playlist to see why.";
         StatSkipped.Visibility = stats.UnplayableCount > 0 ? Visibility.Visible : Visibility.Collapsed;
-        var heard = _taste?.TopArtists(8) ?? [];
+        List<(string Artist, int Plays)> heard;
+        if (_taste is { } taste)
+        {
+            lock (taste) heard = taste.TopArtists(8);
+        }
+        else
+        {
+            heard = [];
+        }
         HeardSection.Visibility = heard.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         HeardBars.ItemsSource = heard.Select(a => new BarRow(new StatBar(a.Artist, a.Plays, a.Plays.ToString("N0"),
             $"{a.Artist}: {a.Plays:N0} {(a.Plays == 1 ? "track" : "tracks")} played to the end", (double)a.Plays / heard[0].Plays))).ToList();

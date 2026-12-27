@@ -11,26 +11,61 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{A2E1CDF6
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SonosStreamer.Tests", "tests\SonosStreamer.Tests\SonosStreamer.Tests.csproj", "{BDA82C64-D4B0-43C2-A540-CC2071E2C647}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SonosStreamer.App", "src\SonosStreamer.App\SonosStreamer.App.csproj", "{6DF1FC6F-F0BA-429A-AC09-F2D7F6629295}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
+		Debug|x64 = Debug|x64
+		Debug|x86 = Debug|x86
 		Release|Any CPU = Release|Any CPU
-	EndGlobalSection
-	GlobalSection(SolutionProperties) = preSolution
-		HideSolutionNode = FALSE
+		Release|x64 = Release|x64
+		Release|x86 = Release|x86
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
 		{2DC6F773-1DB6-42C2-9ADB-81E3130EBAEA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{2DC6F773-1DB6-42C2-9ADB-81E3130EBAEA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2DC6F773-1DB6-42C2-9ADB-81E3130EBAEA}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{2DC6F773-1DB6-42C2-9ADB-81E3130EBAEA}.Debug|x64.Build.0 = Debug|Any CPU
+		{2DC6F773-1DB6-42C2-9ADB-81E3130EBAEA}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{2DC6F773-1DB6-42C2-9ADB-81E3130EBAEA}.Debug|x86.Build.0 = Debug|Any CPU
 		{2DC6F773-1DB6-42C2-9ADB-81E3130EBAEA}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{2DC6F773-1DB6-42C2-9ADB-81E3130EBAEA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2DC6F773-1DB6-42C2-9ADB-81E3130EBAEA}.Release|x64.ActiveCfg = Release|Any CPU
+		{2DC6F773-1DB6-42C2-9ADB-81E3130EBAEA}.Release|x64.Build.0 = Release|Any CPU
+		{2DC6F773-1DB6-42C2-9ADB-81E3130EBAEA}.Release|x86.ActiveCfg = Release|Any CPU
+		{2DC6F773-1DB6-42C2-9ADB-81E3130EBAEA}.Release|x86.Build.0 = Release|Any CPU
 		{BDA82C64-D4B0-43C2-A540-CC2071E2C647}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{BDA82C64-D4B0-43C2-A540-CC2071E2C647}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BDA82C64-D4B0-43C2-A540-CC2071E2C647}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{BDA82C64-D4B0-43C2-A540-CC2071E2C647}.Debug|x64.Build.0 = Debug|Any CPU
+		{BDA82C64-D4B0-43C2-A540-CC2071E2C647}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{BDA82C64-D4B0-43C2-A540-CC2071E2C647}.Debug|x86.Build.0 = Debug|Any CPU
 		{BDA82C64-D4B0-43C2-A540-CC2071E2C647}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{BDA82C64-D4B0-43C2-A540-CC2071E2C647}.Release|Any CPU.Build.0 = Release|Any CPU
+		{BDA82C64-D4B0-43C2-A540-CC2071E2C647}.Release|x64.ActiveCfg = Release|Any CPU
+		{BDA82C64-D4B0-43C2-A540-CC2071E2C647}.Release|x64.Build.0 = Release|Any CPU
+		{BDA82C64-D4B0-43C2-A540-CC2071E2C647}.Release|x86.ActiveCfg = Release|Any CPU
+		{BDA82C64-D4B0-43C2-A540-CC2071E2C647}.Release|x86.Build.0 = Release|Any CPU
+		{6DF1FC6F-F0BA-429A-AC09-F2D7F6629295}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6DF1FC6F-F0BA-429A-AC09-F2D7F6629295}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6DF1FC6F-F0BA-429A-AC09-F2D7F6629295}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{6DF1FC6F-F0BA-429A-AC09-F2D7F6629295}.Debug|x64.Build.0 = Debug|Any CPU
+		{6DF1FC6F-F0BA-429A-AC09-F2D7F6629295}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{6DF1FC6F-F0BA-429A-AC09-F2D7F6629295}.Debug|x86.Build.0 = Debug|Any CPU
+		{6DF1FC6F-F0BA-429A-AC09-F2D7F6629295}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6DF1FC6F-F0BA-429A-AC09-F2D7F6629295}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6DF1FC6F-F0BA-429A-AC09-F2D7F6629295}.Release|x64.ActiveCfg = Release|Any CPU
+		{6DF1FC6F-F0BA-429A-AC09-F2D7F6629295}.Release|x64.Build.0 = Release|Any CPU
+		{6DF1FC6F-F0BA-429A-AC09-F2D7F6629295}.Release|x86.ActiveCfg = Release|Any CPU
+		{6DF1FC6F-F0BA-429A-AC09-F2D7F6629295}.Release|x86.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{2DC6F773-1DB6-42C2-9ADB-81E3130EBAEA} = {EBF67F22-1598-4B10-9A84-848CAE5223AC}
 		{BDA82C64-D4B0-43C2-A540-CC2071E2C647} = {A2E1CDF6-B01E-4B1B-B8B9-F37A3D23777C}
+		{6DF1FC6F-F0BA-429A-AC09-F2D7F6629295} = {EBF67F22-1598-4B10-9A84-848CAE5223AC}
 	EndGlobalSection
 EndGlobal
