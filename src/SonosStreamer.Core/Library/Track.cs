@@ -88,8 +88,10 @@ public sealed class Track
         {
             var name = FormatName;
             var khz = SampleRate > 0 ? $"{SampleRate / 1000.0:0.#} kHz" : "";
-            if (IsLossless && BitsPerSample > 0) return $"{name} · {BitsPerSample}-bit / {khz}";
-            if (BitrateKbps > 0) return $"{name} · {BitrateKbps} kbps / {khz}";
+            if (IsLossless && BitsPerSample > 0)
+                return khz.Length > 0 ? $"{name} · {BitsPerSample}-bit / {khz}" : $"{name} · {BitsPerSample}-bit";
+            if (BitrateKbps > 0)
+                return khz.Length > 0 ? $"{name} · {BitrateKbps} kbps / {khz}" : $"{name} · {BitrateKbps} kbps";
             return $"{name} {khz}".Trim();
         }
     }
@@ -106,18 +108,43 @@ public sealed class Track
     /// <summary>Reads tags and audio properties. Never throws for a bad file: it sets <see cref="Problem"/>.</summary>
     public static Track Load(string path)
     {
-        var fullPath = System.IO.Path.GetFullPath(path);
+        string fullPath;
+        try { fullPath = System.IO.Path.GetFullPath(path); }
+        catch (Exception ex)
+        {
+            return new Track
+            {
+                Id = MakeId(path ?? ""), FilePath = path ?? "", Extension = "", MimeType = "application/octet-stream",
+                Problem = "Could not read this file: " + ex.Message,
+            };
+        }
+
         var ext = System.IO.Path.GetExtension(fullPath).ToLowerInvariant();
         var id = MakeId(fullPath);
-        var info = new FileInfo(fullPath);
-        long size = info.Length, modified = info.LastWriteTimeUtc.Ticks;
+
+        long size, modified;
+        try
+        {
+            var info = new FileInfo(fullPath);
+            size = info.Length;
+            modified = info.LastWriteTimeUtc.Ticks;
+        }
+        catch (Exception ex)
+        {
+            var fallbackMime = MimeTypes.GetValueOrDefault(ext, "application/octet-stream");
+            return new Track
+            {
+                Id = id, FilePath = fullPath, Extension = ext, MimeType = fallbackMime,
+                Problem = "Could not read this file: " + ex.Message,
+            };
+        }
 
         if (!MimeTypes.TryGetValue(ext, out var mime))
         {
             return new Track
             {
                 Id = id, FilePath = fullPath, Extension = ext, MimeType = "application/octet-stream",
-                FileSize = size, Problem = $"Sonos cannot play {ext} files.",
+                FileSize = size, ModifiedTicks = modified, Problem = $"Sonos cannot play {ext} files.",
             };
         }
 

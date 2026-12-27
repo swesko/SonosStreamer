@@ -68,7 +68,9 @@ public sealed class SonosController(SonosGroup group)
     /// <param name="duration">Null switches the timer off.</param>
     public Task SetSleepTimerAsync(TimeSpan? duration, CancellationToken ct = default) =>
         Av("ConfigureSleepTimer", ct, ("NewSleepTimerDuration",
-            duration is { } d ? $"{(int)d.TotalHours:00}:{d.Minutes:00}:{d.Seconds:00}" : ""));
+            duration is { } d && d > TimeSpan.Zero
+                ? string.Create(CultureInfo.InvariantCulture, $"{(int)d.TotalHours:00}:{d.Minutes:00}:{d.Seconds:00}")
+                : ""));
 
     /// <summary>Time left on the sleep timer, or null when it is off.</summary>
     public async Task<TimeSpan?> GetSleepTimerAsync(CancellationToken ct = default)

@@ -27,7 +27,8 @@ public sealed class LibraryIndex(string filePath)
     /// <summary>Brings the list up to date. Works on two processor cores at most, to stay out of the way.</summary>
     public void Scan(IEnumerable<string> folders, IProgress<int>? newFilesRead = null, CancellationToken ct = default)
     {
-        var old = Tracks.ToDictionary(t => t.FilePath, StringComparer.OrdinalIgnoreCase);
+        var old = new Dictionary<string, Track>(StringComparer.OrdinalIgnoreCase);
+        foreach (var t in Tracks) old[t.FilePath] = t;
         var files = folders.Where(Directory.Exists)
             .SelectMany(f => new DirectoryInfo(f).EnumerateFiles("*", Everything))
             .Where(f => Track.IsSupportedExtension(f.Name))
@@ -54,7 +55,8 @@ public sealed class LibraryIndex(string filePath)
 
     private void Save()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+        var dir = Path.GetDirectoryName(filePath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         using (var stream = File.Create(filePath + ".new")) JsonSerializer.Serialize(stream, Tracks, Json);
         File.Move(filePath + ".new", filePath, overwrite: true); // never leaves a half-written file
     }

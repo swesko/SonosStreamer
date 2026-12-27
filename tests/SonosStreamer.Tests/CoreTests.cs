@@ -180,4 +180,115 @@ public class SonosProtocolTests
         var bytes = await new HttpClient().GetByteArrayAsync(adds[0].Item1);
         Assert.Equal(File.ReadAllBytes(tracks[3].FilePath), bytes);
     }
+
+    [Fact]
+    public void Track_load_never_throws_on_missing_file_and_format_label_has_no_dangling_slash()
+    {
+        var missing = Track.Load(Path.Combine(Path.GetTempPath(), $"does-not-exist-{Guid.NewGuid():N}.flac"));
+        Assert.False(missing.IsPlayable);
+        Assert.NotNull(missing.Problem);
+
+        var noRateLossless = new Track
+        {
+            Id = "1", FilePath = "a.flac", Extension = ".flac", MimeType = "audio/flac",
+            BitsPerSample = 24, SampleRate = 0,
+        };
+        Assert.Equal("FLAC · 24-bit", noRateLossless.FormatLabel);
+
+        var noRateLossy = new Track
+        {
+            Id = "2", FilePath = "a.mp3", Extension = ".mp3", MimeType = "audio/mpeg",
+            BitrateKbps = 320, SampleRate = 0,
+        };
+        Assert.Equal("MP3 · 320 kbps", noRateLossy.FormatLabel);
+    }
+
+    [Fact]
+    public void Didl_and_soap_strip_illegal_xml_control_characters_and_clamp_negative_times()
+    {
+        var dirty = new Track
+        {
+            Id = "abc", FilePath = "a.flac", Extension = ".flac", MimeType = "audio/flac",
+            Title = "Song\0With\u0007Control\u001FChars",
+            Artist = "Band\0Name",
+            Album = "Album\u000BName",
+            Duration = TimeSpan.FromSeconds(125),
+        };
+        var didl = Didl.ForTrack(dirty, new Uri("http://127.0.0.1:52100/track/abc.flac"), null);
+        var parsed = Didl.ReadInfo(didl);
+        Assert.Equal("SongWithControlChars", parsed.Title);
+        Assert.Equal("BandName", parsed.Artist);
+        Assert.Equal("AlbumName", parsed.Album);
+
+        var env = SoapForTest("AddURIToQueue", ("EnqueuedURIMetaData", "A\0B\u0001C"));
+        Assert.Equal("ABC", XDocument.Parse(env).Descendants().Single(e => e.Name.LocalName == "EnqueuedURIMetaData").Value);
+
+        Assert.Equal("0:00:00", Didl.FormatTime(TimeSpan.FromSeconds(-5)));
+    }
+
+    [Fact]
+    public void MediaServer_sanitizes_mime_types_and_parses_track_ids_with_query_strings()
+    {
+        Assert.Equal("image/png", MediaServer.SanitizeMimeType("image/png"));
+        Assert.Equal("image/jpeg", MediaServer.SanitizeMimeType("image/jpeg; charset=utf-8"));
+        Assert.Equal("image/jpeg", MediaServer.SanitizeMimeType("image/jpeg\r\nX-Injected: evil"));
+        Assert.Equal("image/jpeg", MediaServer.SanitizeMimeType("not-a-mime"));
+        Assert.Equal("deadbeef", MediaServer.TryGetTrackId("http://10.0.0.2:52100/track/deadbeef.flac?foo=1#bar"));
+        Assert.False(MediaServer.ParseRange("bytes=+10-20", 100)!.Value.Valid);
+    }
+
+    [Fact]
+    public async Task MediaServer_returns_400_for_malformed_request_and_handles_pipelined_keep_alive()
+    {
+        using var server = new MediaServer();
+        server.Start(0);
+        var track = Track.Load(TestAudio.MakeWav(44100, 16, 2, 0.1));
+        server.Register(track);
+
+        // Malformed request line should return 400 cleanly.
+        using (var tcp = new System.Net.Sockets.TcpClient())
+        {
+            await tcp.ConnectAsync(IPAddress.Loopback, server.Port);
+            var stream = tcp.GetStream();
+            var badReq = System.Text.Encoding.ASCII.GetBytes("BADREQUEST\r\nHost: localhost\r\n\r\n");
+            await stream.WriteAsync(badReq);
+            using var reader = new StreamReader(stream);
+            var status = await reader.ReadLineAsync();
+            Assert.Contains("400", status);
+        }
+
+        // Two pipelined HEAD requests in a single TCP write should both be answered cleanly.
+        using (var tcp = new System.Net.Sockets.TcpClient())
+        {
+            await tcp.ConnectAsync(IPAddress.Loopback, server.Port);
+            var stream = tcp.GetStream();
+            var path = $"/track/{track.Id}{track.Extension}";
+            var reqs =
+                $"HEAD {path} HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n" +
+                $"HEAD {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
+            await stream.WriteAsync(System.Text.Encoding.ASCII.GetBytes(reqs));
+            using var reader = new StreamReader(stream);
+            var all = await reader.ReadToEndAsync();
+            int okCount = all.Split("HTTP/1.1 200 OK").Length - 1;
+            Assert.Equal(2, okCount);
+        }
+    }
+
+    [Fact]
+    public void ListenHistory_clear_does_not_throw_when_missing_and_m3u_handles_file_uris()
+    {
+        var missingDir = Path.Combine(Path.GetTempPath(), $"ss-missing-{Guid.NewGuid():N}", "history.jsonl");
+        new SonosStreamer.Core.Taste.ListenHistory(missingDir).Clear(); // must not throw
+
+        var dir = Directory.CreateTempSubdirectory("ss-m3u-uri").FullName;
+        var trackPath = Path.Combine(dir, "song.flac");
+        var m3u = Path.Combine(dir, "list.m3u8");
+        File.WriteAllLines(m3u, [
+            "#EXTM3U",
+            new Uri(trackPath).AbsoluteUri,
+            "http://stream.example.com/live.mp3",
+        ]);
+        var loaded = M3uPlaylist.Load(m3u);
+        Assert.Equal([trackPath], loaded);
+    }
 }
